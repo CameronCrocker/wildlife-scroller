@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 
 describe('home page', () => {
-	it('renders the SvelteKit welcome heading', () => {
+	it('renders the temporary wildlife component showcase', () => {
 		render(Page);
 
-		expect(screen.getByRole('heading', { name: 'Welcome to SvelteKit' })).toBeInTheDocument();
+		expect(screen.getByRole('heading', { name: 'Wildlife Scroller' })).toBeInTheDocument();
+		expect(screen.getAllByRole('button', { name: /View / })).toHaveLength(3);
 	});
 });

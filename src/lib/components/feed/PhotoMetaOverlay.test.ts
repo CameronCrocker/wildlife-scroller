@@ -1,0 +1,71 @@
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import PhotoMetaOverlay from './PhotoMetaOverlay.svelte';
+import type { PhotoItem } from '#lib/types/photos';
+
+function createPhoto(overrides: Partial<PhotoItem> = {}): PhotoItem {
+	return {
+		id: 1,
+		uuid: 'test-photo',
+		photoId: 1,
+		observedAt: null,
+		title: 'Grey Heron',
+		alt: 'Grey Heron — Ardea cinerea',
+		description: null,
+		locationName: 'Calp, Alicante, Spain',
+		latitude: null,
+		longitude: null,
+		speciesName: 'Ardea cinerea',
+		commonName: 'Grey Heron',
+		iconicTaxonName: 'Aves',
+		observerName: null,
+		observerLogin: null,
+		sourceUrl: 'https://www.inaturalist.org/observations/1',
+		source: {
+			photoId: 1,
+			licenceCode: null,
+			originalUrl: 'https://example.com/original.jpg',
+			squareUrl: 'https://example.com/square.jpg',
+			smallUrl: 'https://example.com/small.jpg',
+			mediumUrl: 'https://example.com/medium.jpg',
+			largeUrl: 'https://example.com/large.jpg',
+			attribution: '',
+			dimensions: { width: 2048, height: 1365 }
+		},
+		...overrides
+	};
+}
+
+describe('PhotoMetaOverlay', () => {
+	it('renders the title, species name and available tags', () => {
+		render(PhotoMetaOverlay, { props: { photo: createPhoto() } });
+
+		expect(screen.getByRole('heading', { name: 'Grey Heron' })).toBeInTheDocument();
+		expect(screen.getByText('Ardea cinerea')).toBeInTheDocument();
+		expect(screen.getByText('Aves')).toBeInTheDocument();
+		expect(screen.getByText('Calp, Alicante, Spain')).toBeInTheDocument();
+	});
+
+	it('omits species text when it duplicates the title', () => {
+		render(PhotoMetaOverlay, {
+			props: {
+				photo: createPhoto({ title: 'Ardea cinerea', speciesName: 'Ardea cinerea' })
+			}
+		});
+
+		expect(screen.getByRole('heading', { name: 'Ardea cinerea' })).toBeInTheDocument();
+		expect(screen.queryByText('Ardea cinerea', { selector: 'em' })).not.toBeInTheDocument();
+	});
+
+	it('omits optional tags and species copy when unavailable', () => {
+		render(PhotoMetaOverlay, {
+			props: {
+				photo: createPhoto({ iconicTaxonName: null, locationName: null, speciesName: null })
+			}
+		});
+
+		expect(screen.queryByText('Aves')).not.toBeInTheDocument();
+		expect(screen.queryByText('Calp, Alicante, Spain')).not.toBeInTheDocument();
+		expect(screen.queryByRole('paragraph')).not.toBeInTheDocument();
+	});
+});
