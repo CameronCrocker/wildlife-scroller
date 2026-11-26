@@ -216,4 +216,17 @@ describe('FeedController', () => {
 
 		expect(fetchPage).toHaveBeenCalledTimes(1);
 	});
+
+	it('deduplicates observations when a subsequent page repeats an existing ID', async () => {
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1), createPhoto(2)], 1, 2, 3, true))
+			.mockResolvedValueOnce(createResponse([createPhoto(2), createPhoto(3)], 2, 2, 3, false));
+		const controller = new FeedController({ perPage: 2, fetchPage });
+
+		await controller.loadInitial();
+		await controller.loadMore();
+
+		expect(controller.items.map((item) => item.id)).toEqual([1, 2, 3]);
+	});
 });

@@ -120,7 +120,12 @@ export class FeedController {
 	/** Seeds the controller with route-loaded initial data. */
 	hydrate = (response: PaginatedResponse<PhotoItem>): void => {
 		this.abortActiveRequest();
-		this.items = [...response.items];
+		const seenIds = new Set<number>();
+		this.items = response.items.filter((photo) => {
+			if (seenIds.has(photo.id)) return false;
+			seenIds.add(photo.id);
+			return true;
+		});
 		this.page = response.pagination.page;
 		this.perPage = response.pagination.perPage;
 		this.totalResults = response.pagination.totalResults;
@@ -155,8 +160,17 @@ export class FeedController {
 			.then((response) => {
 				if (sequence !== this.requestSequence || abortController.signal.aborted) return;
 
+				const baseItems = operation === 'initial' ? [] : this.items;
+				const seenIds = new Set(baseItems.map((photo) => photo.id));
+				const uniqueResponseItems = response.items.filter((photo) => {
+					if (seenIds.has(photo.id)) return false;
+					seenIds.add(photo.id);
+					return true;
+				});
 				this.items =
-					operation === 'initial' ? [...response.items] : [...this.items, ...response.items];
+					operation === 'initial'
+						? [...uniqueResponseItems]
+						: [...baseItems, ...uniqueResponseItems];
 				this.page = response.pagination.page;
 				this.perPage = response.pagination.perPage;
 				this.totalResults = response.pagination.totalResults;

@@ -60,7 +60,7 @@
 		</div>
 	{:else}
 		<div class="grid" style:--columns={columns} aria-label="Wildlife photo feed">
-			{#each visibleItems as photo, index (photo.id)}
+			{#each visibleItems as photo, index (`${photo.id}-${photo.uuid}-${photo.photoId}`)}
 				<PhotoCard {photo} eager={startIndex + index < 3} {onOpen} />
 			{/each}
 		</div>
