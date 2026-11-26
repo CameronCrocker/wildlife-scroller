@@ -7,7 +7,8 @@
 	import FeedSentinel from '#lib/components/feed/FeedSentinel.svelte';
 	import VirtualGrid from '#lib/components/feed/VirtualGrid.svelte';
 	import { FeedController } from '#lib/state/feed.svelte';
-	import type { QualityGrade } from '#lib/types/photos';
+	import type { PhotoItem, QualityGrade } from '#lib/types/photos';
+	import PhotoLightbox from '#lib/components/lightbox/PhotoLightbox.svelte';
 
 	let { data }: PageProps = $props();
 	const initialData = untrack(() => data);
@@ -34,17 +35,63 @@
 
 	$effect(() => {
 		if (!browser) return;
-		const handlePopState = () => {
+
+		const syncUrlState = () => {
 			const url = new URL(window.location.href);
 			const nextQuery = url.searchParams.get('q')?.trim() ?? '';
 			const nextQuality = (url.searchParams.get('qualityGrade') ?? 'research') as QualityGrade;
+			const photoParam = url.searchParams.get('photo');
+			const nextPhotoId = photoParam && /^\d+$/.test(photoParam) ? Number(photoParam) : null;
+
 			query = nextQuery;
 			qualityGrade = nextQuality;
-			void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQuality });
+			selectedPhotoId = nextPhotoId;
+			const filtersChanged =
+				(nextQuery || undefined) !== (feed.filters.q ?? undefined) ||
+				nextQuality !== (feed.filters.qualityGrade ?? 'research');
+			if (filtersChanged) {
+				void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQuality });
+			}
 		};
-		window.addEventListener('popstate', handlePopState);
-		return () => window.removeEventListener('popstate', handlePopState);
+
+		syncUrlState();
+		window.addEventListener('popstate', syncUrlState);
+		return () => window.removeEventListener('popstate', syncUrlState);
 	});
+
+	let selectedPhotoId = $state<number | null>(null);
+	const activePhotoIndex = $derived(
+		selectedPhotoId === null
+			? -1
+			: feed.items.findIndex((photo: PhotoItem) => photo.id === selectedPhotoId)
+	);
+	const activePhoto = $derived(activePhotoIndex >= 0 ? feed.items[activePhotoIndex] : null);
+
+	function setPhotoUrl(photoId: number | null) {
+		const url = new URL(window.location.href);
+		if (photoId === null) url.searchParams.delete('photo');
+		else url.searchParams.set('photo', String(photoId));
+		window.history.pushState({}, '', url);
+		selectedPhotoId = photoId;
+	}
+
+	function openPhoto(photoId: number) {
+		setPhotoUrl(photoId);
+	}
+
+	function closePhoto() {
+		setPhotoUrl(null);
+	}
+
+	function previousPhoto() {
+		if (activePhotoIndex > 0) setPhotoUrl(feed.items[activePhotoIndex - 1].id);
+	}
+
+	function nextPhoto() {
+		if (activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1) {
+			setPhotoUrl(feed.items[activePhotoIndex + 1].id);
+		}
+	}
 </script>
 
 <main>
@@ -63,6 +110,7 @@
 	<VirtualGrid
 		items={feed.items}
 		loadingCount={feed.status === 'loading' && feed.items.length === 0 ? 30 : 0}
+		onOpen={(photo) => openPhoto(photo.id)}
 	/>
 
 	<FeedSentinel
@@ -79,6 +127,17 @@
 		>
 			{feed.status === 'loading' ? 'Loading…' : 'Load more'}
 		</button>
+	{/if}
+
+	{#if activePhoto}
+		<PhotoLightbox
+			photo={activePhoto}
+			hasPrevious={activePhotoIndex > 0}
+			hasNext={activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1}
+			onClose={closePhoto}
+			onPrevious={previousPhoto}
+			onNext={nextPhoto}
+		/>
 	{/if}
 </main>
 
