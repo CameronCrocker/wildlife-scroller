@@ -3,10 +3,21 @@ import { describe, expect, it } from 'vitest';
 import Page from './+page.svelte';
 
 describe('home page', () => {
-	it('renders the temporary wildlife component showcase', () => {
-		render(Page);
+	it('renders the route-driven wildlife feed shell', () => {
+		render(Page, {
+			props: {
+				data: {
+					initial: {
+						items: [],
+						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
+					},
+					filters: { qualityGrade: 'research' }
+				}
+			}
+		});
 
 		expect(screen.getByRole('heading', { name: 'Wildlife Scroller' })).toBeInTheDocument();
-		expect(screen.getAllByRole('button', { name: /View / })).toHaveLength(3);
+		expect(screen.getByRole('search')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Apply filters' })).toBeInTheDocument();
 	});
 });
