@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AspectRatioBox from '#lib/components/ui/AspectRatioBox.svelte';
 	import PhotoMetaOverlay from './PhotoMetaOverlay.svelte';
+	import SkeletonCard from '#lib/components/ui/SkeletonCard.svelte';
 	import type { PhotoItem } from '#lib/types/photos';
 
 	interface Props {
@@ -11,8 +12,10 @@
 
 	let { photo, eager = false, onOpen }: Props = $props();
 
-	const width = $derived(photo.source.dimensions?.width ?? 4);
-	const height = $derived(photo.source.dimensions?.height ?? 3);
+	let loaded = $state(false);
+
+	const width = 4;
+	const height = 3;
 
 	function openPhoto() {
 		onOpen?.(photo);
@@ -27,7 +30,13 @@
 		aria-label={`View ${photo.alt}`}
 	>
 		<AspectRatioBox {width} {height}>
+			{#if !loaded}
+				<div class="card-skeleton">
+					<SkeletonCard {width} {height} />
+				</div>
+			{/if}
 			<img
+				class:loaded
 				src={photo.source.largeUrl}
 				srcset={`${photo.source.smallUrl} 320w, ${photo.source.mediumUrl} 640w, ${photo.source.largeUrl} 1024w`}
 				sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1100px) calc(50vw - 2rem), 340px"
@@ -37,6 +46,8 @@
 				loading={eager ? 'eager' : 'lazy'}
 				fetchpriority={eager ? 'high' : 'auto'}
 				decoding="async"
+				onload={() => (loaded = true)}
+				onerror={() => (loaded = true)}
 			/>
 			<PhotoMetaOverlay {photo} />
 		</AspectRatioBox>
@@ -79,6 +90,22 @@
 		height: 100%;
 		display: block;
 		object-fit: cover;
+		opacity: 0;
+		transition: opacity 220ms ease;
+	}
+
+	img.loaded {
+		opacity: 1;
+	}
+
+	.card-skeleton {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+	}
+
+	.card-skeleton :global(.skeleton-card) {
+		height: 100%;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

@@ -1,101 +1,84 @@
 <script lang="ts">
-	import PhotoCard from '#lib/components/feed/PhotoCard.svelte';
-	import SkeletonCard from '#lib/components/ui/SkeletonCard.svelte';
-	import type { PhotoItem } from '#lib/types/photos';
+	import type { PageProps } from './$types';
+	import { browser } from '$app/env';
+	import { untrack } from 'svelte';
+	import FeedFilters from '#lib/components/feed/FeedFilters.svelte';
+	import FeedErrorBanner from '#lib/components/feed/FeedErrorBanner.svelte';
+	import FeedSentinel from '#lib/components/feed/FeedSentinel.svelte';
+	import VirtualGrid from '#lib/components/feed/VirtualGrid.svelte';
+	import { FeedController } from '#lib/state/feed.svelte';
+	import type { QualityGrade } from '#lib/types/photos';
 
-	let selectedName = $state('');
+	let { data }: PageProps = $props();
+	const initialData = untrack(() => data);
+	let query = $state(initialData.filters.q ?? '');
+	let qualityGrade = $state<QualityGrade>(initialData.filters.qualityGrade ?? 'research');
+	const feed = new FeedController({ perPage: 30, filters: initialData.filters });
+	feed.hydrate(initialData.initial);
 
-	const heron: PhotoItem = {
-		id: 417042684,
-		uuid: '18018a7d-2006-47eb-aad9-875998d52353',
-		photoId: 768150955,
-		observedAt: null,
-		title: 'Grey Heron',
-		alt: 'Grey Heron standing beside calm water',
-		description: null,
-		locationName: 'Calp, Alicante, Spain',
-		latitude: null,
-		longitude: null,
-		speciesName: 'Ardea cinerea',
-		commonName: 'Grey Heron',
-		iconicTaxonName: 'Aves',
-		observerName: 'Bas van Hulst-Kuiper',
-		observerLogin: 'basvanhulst-kuiper',
-		sourceUrl: 'https://www.inaturalist.org/observations/417042684',
-		source: {
-			photoId: 768150955,
-			licenceCode: 'cc-by-nc',
-			originalUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150955/original.jpg',
-			squareUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150955/square.jpg',
-			smallUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150955/small.jpg',
-			mediumUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150955/medium.jpg',
-			largeUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150955/large.jpg',
-			attribution: '(c) Bas van Hulst-Kuiper, some rights reserved (CC BY-NC)',
-			dimensions: { width: 2048, height: 1365 }
-		}
-	};
+	if (initialData.initialError) {
+		feed.status = 'error';
+		feed.error = initialData.initialError;
+	}
 
-	const frog: PhotoItem = {
-		id: 417042553,
-		uuid: 'e570fc8e-89e2-4896-88fe-0de04383420d',
-		photoId: 768150646,
-		observedAt: null,
-		title: 'Iberian Green Frog',
-		alt: 'Iberian Green Frog resting in vegetation',
-		description: null,
-		locationName: 'Murcia, Spain',
-		latitude: null,
-		longitude: null,
-		speciesName: 'Pelophylax perezi',
-		commonName: 'Iberian Green Frog',
-		iconicTaxonName: 'Amphibia',
-		observerName: null,
-		observerLogin: 'elenapalkaflores',
-		sourceUrl: 'https://www.inaturalist.org/observations/417042553',
-		source: {
-			photoId: 768150646,
-			licenceCode: 'cc-by-nc',
-			originalUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150646/original.jpg',
-			squareUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150646/square.jpg',
-			smallUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150646/small.jpg',
-			mediumUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150646/medium.jpg',
-			largeUrl: 'https://inaturalist-open-data.s3.amazonaws.com/photos/768150646/large.jpg',
-			attribution: '(c) Elena Palka Flores, some rights reserved (CC BY-NC)',
-			dimensions: { width: 2048, height: 1365 }
-		}
-	};
+	function applyFilters(nextQuery: string, nextQualityGrade: QualityGrade) {
+		query = nextQuery;
+		qualityGrade = nextQualityGrade;
+		const url = new URL(window.location.href);
+		if (nextQuery) url.searchParams.set('q', nextQuery);
+		else url.searchParams.delete('q');
+		url.searchParams.set('qualityGrade', nextQualityGrade);
+		window.history.pushState({}, '', url);
+		void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQualityGrade });
+	}
 
-	const secondHeron: PhotoItem = {
-		...heron,
-		id: 417042685,
-		uuid: 'review-heron',
-		title: 'Waterbird at dusk',
-		alt: 'Grey Heron in warm evening light'
-	};
-	const photos = [heron, frog, secondHeron];
+	$effect(() => {
+		if (!browser) return;
+		const handlePopState = () => {
+			const url = new URL(window.location.href);
+			const nextQuery = url.searchParams.get('q')?.trim() ?? '';
+			const nextQuality = (url.searchParams.get('qualityGrade') ?? 'research') as QualityGrade;
+			query = nextQuery;
+			qualityGrade = nextQuality;
+			void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQuality });
+		};
+		window.addEventListener('popstate', handlePopState);
+		return () => window.removeEventListener('popstate', handlePopState);
+	});
 </script>
 
-<!-- TEMPORARY: Checkpoint 3 visual review showcase. Remove before Checkpoint 4. -->
 <main>
 	<header>
-		<p class="eyebrow">Field journal · 26 November</p>
+		<p class="eyebrow">Field journal</p>
 		<h1>Wildlife Scroller</h1>
 		<p class="intro">Small moments from the wild, collected in an endless visual journal.</p>
 	</header>
 
-	<section class="review-grid" aria-label="Component review gallery">
-		{#each photos as photo, index}
-			<PhotoCard
-				{photo}
-				eager={index === 0}
-				onOpen={(selected) => (selectedName = selected.title)}
-			/>
-		{/each}
-		<SkeletonCard width={4} height={3} />
-	</section>
+	<FeedFilters {query} {qualityGrade} onApply={applyFilters} />
 
-	{#if selectedName}
-		<p class="selection" aria-live="polite">Selected: {selectedName}</p>
+	{#if feed.status === 'error' && feed.error}
+		<FeedErrorBanner message={feed.error} onRetry={() => feed.retry()} />
+	{/if}
+
+	<VirtualGrid
+		items={feed.items}
+		loadingCount={feed.status === 'loading' && feed.items.length === 0 ? 30 : 0}
+	/>
+
+	<FeedSentinel
+		disabled={!feed.hasMore || feed.status === 'loading'}
+		onVisible={() => void feed.loadMore()}
+	/>
+
+	{#if feed.hasMore}
+		<button
+			class="load-more"
+			type="button"
+			disabled={feed.status === 'loading'}
+			onclick={() => feed.loadMore()}
+		>
+			{feed.status === 'loading' ? 'Loading…' : 'Load more'}
+		</button>
 	{/if}
 </main>
 
@@ -111,6 +94,8 @@
 	}
 	main {
 		min-height: 100vh;
+		max-width: 94rem;
+		margin: 0 auto;
 		padding: clamp(1.25rem, 4vw, 3.5rem);
 	}
 	header {
@@ -139,30 +124,24 @@
 		font-size: clamp(1rem, 2vw, 1.2rem);
 		line-height: 1.6;
 	}
-	.review-grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: clamp(0.75rem, 2vw, 1.25rem);
-	}
-	.selection {
-		position: fixed;
-		right: 1rem;
-		bottom: 1rem;
-		margin: 0;
-		padding: 0.75rem 1rem;
+	.load-more {
+		display: block;
+		min-height: 2.75rem;
+		margin: 2rem auto;
+		border: 0;
 		border-radius: 999px;
-		background: #172019;
+		padding: 0.75rem 1.25rem;
+		background: #1d4a31;
 		color: white;
+		font-weight: 800;
+		cursor: pointer;
 	}
-
-	@media (max-width: 850px) {
-		.review-grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.load-more:disabled {
+		opacity: 0.65;
+		cursor: wait;
 	}
-	@media (max-width: 560px) {
-		.review-grid {
-			grid-template-columns: 1fr;
-		}
+	.load-more:focus-visible {
+		outline: 3px solid #e6b85c;
+		outline-offset: 3px;
 	}
 </style>

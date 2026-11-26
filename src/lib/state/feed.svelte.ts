@@ -117,6 +117,19 @@ export class FeedController {
 		this.inFlight = null;
 	};
 
+	/** Seeds the controller with route-loaded initial data. */
+	hydrate = (response: PaginatedResponse<PhotoItem>): void => {
+		this.abortActiveRequest();
+		this.items = [...response.items];
+		this.page = response.pagination.page;
+		this.perPage = response.pagination.perPage;
+		this.totalResults = response.pagination.totalResults;
+		this.hasMore = response.pagination.hasMore;
+		this.status = 'success';
+		this.error = null;
+		this.failedOperation = null;
+	};
+
 	private abortActiveRequest = (): void => {
 		this.requestSequence += 1;
 		this.activeAbortController?.abort();
