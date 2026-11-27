@@ -58,6 +58,25 @@ describe('PhotoCard', () => {
 		expect(screen.getByRole('img')).toHaveAttribute('fetchpriority', 'high');
 	});
 
+	it('keeps a uniform tile while retaining source image dimensions', () => {
+		const photo = createPhoto();
+		render(PhotoCard, { props: { photo } });
+
+		expect(document.querySelector('.aspect-ratio-box')).toHaveStyle({ aspectRatio: '4 / 3' });
+		expect(screen.getByRole('img')).toHaveAttribute('width', '2048');
+		expect(screen.getByRole('img')).toHaveAttribute('height', '1365');
+	});
+
+	it('uses the four-by-three reservation when source dimensions are invalid', () => {
+		const photo = createPhoto();
+		photo.source.dimensions = { width: 0, height: 1365 };
+		render(PhotoCard, { props: { photo } });
+
+		expect(document.querySelector('.aspect-ratio-box')).toHaveStyle({ aspectRatio: '4 / 3' });
+		expect(screen.getByRole('img')).toHaveAttribute('width', '4');
+		expect(screen.getByRole('img')).toHaveAttribute('height', '3');
+	});
+
 	it('calls the open callback with the selected photo', async () => {
 		const onOpen = vi.fn();
 		const photo = createPhoto();

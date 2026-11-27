@@ -14,8 +14,25 @@
 
 	let loaded = $state(false);
 
-	const width = 4;
-	const height = 3;
+	const dimensions = $derived(photo.source.dimensions);
+	const width = $derived(
+		dimensions &&
+			Number.isFinite(dimensions.width) &&
+			Number.isFinite(dimensions.height) &&
+			dimensions.width > 0 &&
+			dimensions.height > 0
+			? dimensions.width
+			: 4
+	);
+	const height = $derived(
+		dimensions &&
+			Number.isFinite(dimensions.width) &&
+			Number.isFinite(dimensions.height) &&
+			dimensions.width > 0 &&
+			dimensions.height > 0
+			? dimensions.height
+			: 3
+	);
 
 	function openPhoto() {
 		onOpen?.(photo);
@@ -29,10 +46,10 @@
 		onclick={openPhoto}
 		aria-label={`View ${photo.alt}`}
 	>
-		<AspectRatioBox {width} {height}>
+		<AspectRatioBox width={4} height={3}>
 			{#if !loaded}
 				<div class="card-skeleton">
-					<SkeletonCard {width} {height} />
+					<SkeletonCard width={4} height={3} />
 				</div>
 			{/if}
 			<img
