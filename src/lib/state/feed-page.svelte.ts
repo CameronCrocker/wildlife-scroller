@@ -1,0 +1,123 @@
+import { FeedController, type FeedControllerOptions, type FeedFilters } from './feed.svelte';
+import type { PaginatedResponse, PhotoItem, QualityGrade } from '#lib/types/photos';
+
+export interface FeedPageControllerOptions {
+	initial: PaginatedResponse<PhotoItem>;
+	filters: FeedFilters;
+	initialError?: string;
+	fetchPage?: FeedControllerOptions['fetchPage'];
+}
+
+const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
+
+/** Coordinates URL state, feed filters and the selected lightbox photo for one route instance. */
+export class FeedPageController {
+	readonly feed: FeedController;
+	selectedPhotoId = $state<number | null>(null);
+
+	constructor(options: FeedPageControllerOptions) {
+		this.feed = new FeedController({
+			perPage: options.initial.pagination.perPage,
+			filters: options.filters,
+			fetchPage: options.fetchPage
+		});
+		this.feed.hydrate(options.initial);
+
+		if (options.initialError) {
+			this.feed.status = 'error';
+			this.feed.error = options.initialError;
+		}
+	}
+
+	get filters(): FeedFilters {
+		return this.feed.filters;
+	}
+
+	get activePhotoIndex(): number {
+		return this.selectedPhotoId === null
+			? -1
+			: this.feed.items.findIndex((photo) => photo.id === this.selectedPhotoId);
+	}
+
+	get activePhoto(): PhotoItem | null {
+		const index = this.activePhotoIndex;
+		return index >= 0 ? this.feed.items[index] : null;
+	}
+
+	/** Applies filters and pushes their shareable state into the current URL. */
+	applyFilters = (query: string, qualityGrade: QualityGrade): Promise<void> => {
+		const filters = { ...this.filters, q: query.trim() || undefined, qualityGrade };
+		this.writeFiltersToUrl(filters);
+		return this.feed.setFilters(filters);
+	};
+
+	/** Reads URL state and applies browser back/forward changes to the feed. */
+	syncFromUrl = (): Promise<void> => {
+		if (typeof window === 'undefined') return Promise.resolve();
+
+		const url = new URL(window.location.href);
+		const query = url.searchParams.get('q')?.trim() || undefined;
+		const rawQualityGrade = url.searchParams.get('qualityGrade');
+		const qualityGrade =
+			rawQualityGrade && qualityGrades.has(rawQualityGrade as QualityGrade)
+				? (rawQualityGrade as QualityGrade)
+				: 'research';
+		const photoParam = url.searchParams.get('photo');
+		const photoId = photoParam && /^\d+$/.test(photoParam) ? Number(photoParam) : null;
+		this.selectedPhotoId = photoId;
+
+		if (query === this.filters.q && qualityGrade === (this.filters.qualityGrade ?? 'research')) {
+			return Promise.resolve();
+		}
+
+		return this.feed.setFilters({ ...this.filters, q: query, qualityGrade });
+	};
+
+	/** Installs URL synchronisation for this route instance and returns its cleanup. */
+	attachUrlSync = (): (() => void) => {
+		if (typeof window === 'undefined') return () => {};
+
+		const handlePopState = () => {
+			void this.syncFromUrl();
+		};
+		void this.syncFromUrl();
+		window.addEventListener('popstate', handlePopState);
+		return () => window.removeEventListener('popstate', handlePopState);
+	};
+
+	openPhoto = (photoId: number): void => this.writePhotoToUrl(photoId);
+
+	closePhoto = (): void => this.writePhotoToUrl(null);
+
+	previousPhoto = (): void => {
+		if (this.activePhotoIndex > 0) {
+			this.writePhotoToUrl(this.feed.items[this.activePhotoIndex - 1].id);
+		}
+	};
+
+	nextPhoto = (): void => {
+		if (this.activePhotoIndex >= 0 && this.activePhotoIndex < this.feed.items.length - 1) {
+			this.writePhotoToUrl(this.feed.items[this.activePhotoIndex + 1].id);
+		}
+	};
+
+	private writeFiltersToUrl = (filters: FeedFilters): void => {
+		if (typeof window === 'undefined') return;
+
+		const url = new URL(window.location.href);
+		if (filters.q) url.searchParams.set('q', filters.q);
+		else url.searchParams.delete('q');
+		url.searchParams.set('qualityGrade', filters.qualityGrade ?? 'research');
+		window.history.pushState({}, '', url);
+	};
+
+	private writePhotoToUrl = (photoId: number | null): void => {
+		if (typeof window === 'undefined') return;
+
+		const url = new URL(window.location.href);
+		if (photoId === null) url.searchParams.delete('photo');
+		else url.searchParams.set('photo', String(photoId));
+		window.history.pushState({}, '', url);
+		this.selectedPhotoId = photoId;
+	};
+}

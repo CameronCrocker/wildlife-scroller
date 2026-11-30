@@ -1,0 +1,129 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PaginatedResponse, PhotoItem } from '#lib/types/photos';
+import type { PhotoPageFetcher } from './feed.svelte';
+import { FeedPageController } from './feed-page.svelte';
+
+function createPhoto(id: number): PhotoItem {
+	return {
+		id,
+		uuid: `photo-${id}`,
+		photoId: id,
+		observedAt: null,
+		title: `Wildlife ${id}`,
+		alt: `Wildlife ${id}`,
+		description: null,
+		locationName: null,
+		latitude: null,
+		longitude: null,
+		speciesName: null,
+		commonName: null,
+		iconicTaxonName: null,
+		observerName: null,
+		observerLogin: null,
+		sourceUrl: `https://www.inaturalist.org/observations/${id}`,
+		source: {
+			photoId: id,
+			licenceCode: null,
+			originalUrl: `https://example.com/${id}/original.jpg`,
+			squareUrl: `https://example.com/${id}/square.jpg`,
+			smallUrl: `https://example.com/${id}/small.jpg`,
+			mediumUrl: `https://example.com/${id}/medium.jpg`,
+			largeUrl: `https://example.com/${id}/large.jpg`,
+			attribution: '',
+			dimensions: { width: 1200, height: 800 }
+		}
+	};
+}
+
+function createResponse(
+	items: PhotoItem[],
+	page = 1,
+	perPage = 30,
+	hasMore = false
+): PaginatedResponse<PhotoItem> {
+	return {
+		items,
+		pagination: { page, perPage, totalResults: items.length, hasMore }
+	};
+}
+
+afterEach(() => {
+	window.history.replaceState({}, '', '/');
+});
+
+describe('FeedPageController', () => {
+	it('applies filters to the feed and URL while preserving unrelated parameters', async () => {
+		window.history.replaceState({}, '', '/?photo=3&sort=recent');
+		const fetchPage = vi.fn<PhotoPageFetcher>().mockResolvedValue(createResponse([createPhoto(4)]));
+		const controller = new FeedPageController({
+			initial: createResponse([createPhoto(1)]),
+			filters: { qualityGrade: 'research' },
+			fetchPage
+		});
+
+		await controller.applyFilters('  fox  ', 'casual');
+
+		const url = new URL(window.location.href);
+		expect(url.searchParams.get('q')).toBe('fox');
+		expect(url.searchParams.get('qualityGrade')).toBe('casual');
+		expect(url.searchParams.get('photo')).toBe('3');
+		expect(url.searchParams.get('sort')).toBe('recent');
+		expect(controller.filters).toEqual({ q: 'fox', qualityGrade: 'casual' });
+		expect(fetchPage).toHaveBeenCalledWith(
+			expect.objectContaining({ q: 'fox', qualityGrade: 'casual', page: 1 }),
+			expect.any(AbortSignal)
+		);
+		expect(controller.feed.items.map((photo) => photo.id)).toEqual([4]);
+	});
+
+	it('synchronises filter and photo state from browser history and removes its listener', async () => {
+		window.history.replaceState({}, '', '/?q=owl&qualityGrade=needs_id&photo=2');
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValue(createResponse([createPhoto(1), createPhoto(2)]));
+		const controller = new FeedPageController({
+			initial: createResponse([createPhoto(1)]),
+			filters: { qualityGrade: 'research' },
+			fetchPage
+		});
+		const detach = controller.attachUrlSync();
+
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(controller.selectedPhotoId).toBe(2);
+		expect(controller.filters).toEqual({ q: 'owl', qualityGrade: 'needs_id' });
+		expect(controller.feed.items.map((photo) => photo.id)).toEqual([1, 2]);
+
+		window.history.pushState({}, '', '/?q=fox&qualityGrade=casual&photo=1');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(controller.selectedPhotoId).toBe(1);
+		expect(controller.filters).toEqual({ q: 'fox', qualityGrade: 'casual' });
+		expect(fetchPage).toHaveBeenCalledTimes(2);
+
+		detach();
+		window.history.pushState({}, '', '/?photo=2');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+		expect(controller.selectedPhotoId).toBe(1);
+	});
+
+	it('keeps lightbox navigation and URL selection in the controller', () => {
+		const controller = new FeedPageController({
+			initial: createResponse([createPhoto(1), createPhoto(2), createPhoto(3)]),
+			filters: { qualityGrade: 'research' },
+			fetchPage: vi.fn<PhotoPageFetcher>()
+		});
+
+		controller.openPhoto(2);
+		controller.nextPhoto();
+		expect(controller.selectedPhotoId).toBe(3);
+		expect(controller.activePhoto?.id).toBe(3);
+		expect(new URL(window.location.href).searchParams.get('photo')).toBe('3');
+
+		controller.previousPhoto();
+		expect(controller.selectedPhotoId).toBe(2);
+		controller.closePhoto();
+		expect(controller.selectedPhotoId).toBeNull();
+		expect(new URL(window.location.href).searchParams.has('photo')).toBe(false);
+	});
+});

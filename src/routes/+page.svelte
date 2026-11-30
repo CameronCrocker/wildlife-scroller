@@ -6,92 +6,27 @@
 	import FeedErrorBanner from '#lib/components/feed/FeedErrorBanner.svelte';
 	import FeedSentinel from '#lib/components/feed/FeedSentinel.svelte';
 	import VirtualGrid from '#lib/components/feed/VirtualGrid.svelte';
-	import { FeedController } from '#lib/state/feed.svelte';
-	import type { PhotoItem, QualityGrade } from '#lib/types/photos';
+	import { FeedPageController } from '#lib/state/feed-page.svelte';
 	import PhotoLightbox from '#lib/components/lightbox/PhotoLightbox.svelte';
 
 	let { data }: PageProps = $props();
 	const initialData = untrack(() => data);
-	let query = $state(initialData.filters.q ?? '');
-	let qualityGrade = $state<QualityGrade>(initialData.filters.qualityGrade ?? 'research');
-	const feed = new FeedController({ perPage: 30, filters: initialData.filters });
-	feed.hydrate(initialData.initial);
-
-	if (initialData.initialError) {
-		feed.status = 'error';
-		feed.error = initialData.initialError;
-	}
-
-	function applyFilters(nextQuery: string, nextQualityGrade: QualityGrade) {
-		query = nextQuery;
-		qualityGrade = nextQualityGrade;
-		const url = new URL(window.location.href);
-		if (nextQuery) url.searchParams.set('q', nextQuery);
-		else url.searchParams.delete('q');
-		url.searchParams.set('qualityGrade', nextQualityGrade);
-		window.history.pushState({}, '', url);
-		void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQualityGrade });
-	}
+	const controller = new FeedPageController({
+		initial: initialData.initial,
+		filters: initialData.filters,
+		initialError: initialData.initialError
+	});
+	const feed = controller.feed;
+	const query = $derived(controller.filters.q ?? '');
+	const qualityGrade = $derived(controller.filters.qualityGrade ?? 'research');
 
 	$effect(() => {
 		if (!browser) return;
-
-		const syncUrlState = () => {
-			const url = new URL(window.location.href);
-			const nextQuery = url.searchParams.get('q')?.trim() ?? '';
-			const nextQuality = (url.searchParams.get('qualityGrade') ?? 'research') as QualityGrade;
-			const photoParam = url.searchParams.get('photo');
-			const nextPhotoId = photoParam && /^\d+$/.test(photoParam) ? Number(photoParam) : null;
-
-			query = nextQuery;
-			qualityGrade = nextQuality;
-			selectedPhotoId = nextPhotoId;
-			const filtersChanged =
-				(nextQuery || undefined) !== (feed.filters.q ?? undefined) ||
-				nextQuality !== (feed.filters.qualityGrade ?? 'research');
-			if (filtersChanged) {
-				void feed.setFilters({ q: nextQuery || undefined, qualityGrade: nextQuality });
-			}
-		};
-
-		syncUrlState();
-		window.addEventListener('popstate', syncUrlState);
-		return () => window.removeEventListener('popstate', syncUrlState);
+		return untrack(() => controller.attachUrlSync());
 	});
 
-	let selectedPhotoId = $state<number | null>(null);
-	const activePhotoIndex = $derived(
-		selectedPhotoId === null
-			? -1
-			: feed.items.findIndex((photo: PhotoItem) => photo.id === selectedPhotoId)
-	);
-	const activePhoto = $derived(activePhotoIndex >= 0 ? feed.items[activePhotoIndex] : null);
-
-	function setPhotoUrl(photoId: number | null) {
-		const url = new URL(window.location.href);
-		if (photoId === null) url.searchParams.delete('photo');
-		else url.searchParams.set('photo', String(photoId));
-		window.history.pushState({}, '', url);
-		selectedPhotoId = photoId;
-	}
-
-	function openPhoto(photoId: number) {
-		setPhotoUrl(photoId);
-	}
-
-	function closePhoto() {
-		setPhotoUrl(null);
-	}
-
-	function previousPhoto() {
-		if (activePhotoIndex > 0) setPhotoUrl(feed.items[activePhotoIndex - 1].id);
-	}
-
-	function nextPhoto() {
-		if (activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1) {
-			setPhotoUrl(feed.items[activePhotoIndex + 1].id);
-		}
-	}
+	const activePhotoIndex = $derived(controller.activePhotoIndex);
+	const activePhoto = $derived(controller.activePhoto);
 </script>
 
 <main>
@@ -101,7 +36,7 @@
 		<p class="intro">Small moments from the wild, collected in an endless visual journal.</p>
 	</header>
 
-	<FeedFilters {query} {qualityGrade} onApply={applyFilters} />
+	<FeedFilters {query} {qualityGrade} onApply={controller.applyFilters} />
 
 	{#if feed.status === 'error' && feed.error}
 		<FeedErrorBanner message={feed.error} onRetry={() => feed.retry()} />
@@ -110,7 +45,7 @@
 	<VirtualGrid
 		items={feed.items}
 		loadingCount={feed.status === 'loading' && feed.items.length === 0 ? 30 : 0}
-		onOpen={(photo) => openPhoto(photo.id)}
+		onOpen={(photo) => controller.openPhoto(photo.id)}
 	/>
 
 	<FeedSentinel
@@ -134,9 +69,9 @@
 			photo={activePhoto}
 			hasPrevious={activePhotoIndex > 0}
 			hasNext={activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1}
-			onClose={closePhoto}
-			onPrevious={previousPhoto}
-			onNext={nextPhoto}
+			onClose={controller.closePhoto}
+			onPrevious={controller.previousPhoto}
+			onNext={controller.nextPhoto}
 		/>
 	{/if}
 </main>
