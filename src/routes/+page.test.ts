@@ -6,13 +6,15 @@ describe('home page', () => {
 	it('renders the route-driven wildlife feed shell', () => {
 		render(Page, {
 			props: {
+				params: {},
 				data: {
 					initial: {
 						items: [],
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' }
-				}
+				},
+				form: null
 			}
 		});
 
