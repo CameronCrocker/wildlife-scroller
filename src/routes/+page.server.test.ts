@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { INaturalistRequestError } from '#lib/server/inaturalist';
 import type { PaginatedResponse, PhotoItem } from '#lib/types/photos';
 import { load } from './+page.server';
 
@@ -7,7 +8,8 @@ const { fetchPhotos, fetchPhotoById } = vi.hoisted(() => ({
 	fetchPhotoById: vi.fn()
 }));
 
-vi.mock('#lib/server/inaturalist', () => ({
+vi.mock('#lib/server/inaturalist', async (importOriginal) => ({
+	...(await importOriginal<typeof import('#lib/server/inaturalist')>()),
 	fetchINaturalistPhotos: fetchPhotos,
 	fetchINaturalistPhotoById: fetchPhotoById
 }));
@@ -109,5 +111,30 @@ describe('home page load', () => {
 		expect(data.initial.items.map((photo: PhotoItem) => photo.id)).toEqual([1]);
 		expect(data.initialPhoto).toBeNull();
 		expect(data.initialPhotoError).toBe('Unable to load the linked wildlife observation.');
+	});
+
+	it('preserves typed retryable upstream errors in route data', async () => {
+		fetchPhotos.mockRejectedValue(
+			new INaturalistRequestError(
+				{
+					code: 'UPSTREAM_RATE_LIMITED',
+					message: 'iNaturalist is receiving too many requests.',
+					retryable: true
+				},
+				429
+			)
+		);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		const data = await load({
+			url: new URL('https://wildlife.example/')
+		} as Parameters<typeof load>[0]);
+		if (!data) throw new Error('Expected the page loader to return data.');
+
+		expect(data.initialError).toEqual({
+			code: 'UPSTREAM_RATE_LIMITED',
+			message: 'iNaturalist is receiving too many requests.',
+			retryable: true
+		});
 	});
 });

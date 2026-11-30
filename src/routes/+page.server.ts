@@ -1,9 +1,23 @@
 import type { PageServerLoad } from './$types';
-import { fetchINaturalistPhotoById, fetchINaturalistPhotos } from '#lib/server/inaturalist';
+import {
+	fetchINaturalistPhotoById,
+	fetchINaturalistPhotos,
+	INaturalistRequestError
+} from '#lib/server/inaturalist';
 import type { FeedFilters } from '#lib/state/feed.svelte';
 import type { PhotoItem, QualityGrade } from '#lib/types/photos';
+import type { ApiError } from '#lib/types/api';
 
 const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
+
+function toLoadError(error: unknown): ApiError {
+	if (error instanceof INaturalistRequestError) return error.apiError;
+	return {
+		code: 'UPSTREAM_ERROR',
+		message: 'Unable to load wildlife observations. Please try again.',
+		retryable: true
+	};
+}
 
 function parsePhotoId(value: string | null): number | null {
 	if (!value || !/^\d+$/.test(value)) return null;
@@ -27,7 +41,7 @@ export const load: PageServerLoad = async ({ url }) => {
 		items: [] as PhotoItem[],
 		pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 	};
-	let initialError: string | undefined;
+	let initialError: ApiError | null = null;
 
 	try {
 		initial = await fetchINaturalistPhotos(
@@ -36,7 +50,7 @@ export const load: PageServerLoad = async ({ url }) => {
 		);
 	} catch (error) {
 		console.error('Initial wildlife feed request failed', error);
-		initialError = 'Unable to load wildlife observations.';
+		initialError = toLoadError(error);
 	} finally {
 		clearTimeout(timeout);
 	}

@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { fetchINaturalistPhotos } from '#lib/server/inaturalist';
-import type { ApiErrorResponse } from '#lib/types/api';
+import { fetchINaturalistPhotos, INaturalistRequestError } from '#lib/server/inaturalist';
+import type { ApiError, ApiErrorResponse } from '#lib/types/api';
 import type { FeedQuery, QualityGrade } from '#lib/types/photos';
 
 const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
@@ -16,18 +16,18 @@ function parsePositiveInteger(value: string | null, fallback: number, maximum?: 
 	return parsed;
 }
 
-function apiError(
-	status: number,
-	code: 'BAD_REQUEST' | 'UPSTREAM_TIMEOUT' | 'UPSTREAM_ERROR',
-	message: string
-) {
-	const body: ApiErrorResponse = { error: { code, message } };
+function apiError(error: ApiError, status: number) {
+	const body: ApiErrorResponse = { error };
+	const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+	if (error.code === 'UPSTREAM_RATE_LIMITED') headers['Retry-After'] = '60';
 	return json(body, {
 		status,
-		headers: {
-			'Cache-Control': 'no-store'
-		}
+		headers
 	});
+}
+
+function badRequest(message: string): Response {
+	return apiError({ code: 'BAD_REQUEST', message, retryable: false }, 400);
 }
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -69,22 +69,29 @@ export const GET: RequestHandler = async ({ url }) => {
 			clearTimeout(timeout);
 		}
 	} catch (error) {
-		if (error instanceof Error && error.name === 'AbortError') {
-			return apiError(504, 'UPSTREAM_TIMEOUT', 'The iNaturalist request timed out.');
-		}
-
 		if (error instanceof Error) {
-			if (
-				error.message === 'INVALID_INTEGER' ||
-				error.message === 'INTEGER_TOO_LARGE' ||
-				error.message === 'INVALID_QUALITY_GRADE' ||
-				error.message === 'QUERY_TOO_LONG'
-			) {
-				return apiError(400, 'BAD_REQUEST', 'One or more query parameters are invalid.');
+			const validationMessages = new Set([
+				'INVALID_INTEGER',
+				'INTEGER_TOO_LARGE',
+				'INVALID_QUALITY_GRADE',
+				'QUERY_TOO_LONG'
+			]);
+			if (validationMessages.has(error.message)) {
+				return badRequest('One or more query parameters are invalid.');
 			}
+		}
+		if (error instanceof INaturalistRequestError) {
+			return apiError(error.apiError, error.status);
 		}
 
 		console.error('iNaturalist proxy failure', error);
-		return apiError(502, 'UPSTREAM_ERROR', 'Unable to retrieve wildlife observations.');
+		return apiError(
+			{
+				code: 'UPSTREAM_ERROR',
+				message: 'Unable to retrieve wildlife observations. Please try again.',
+				retryable: true
+			},
+			502
+		);
 	}
 };
