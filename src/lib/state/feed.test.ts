@@ -119,7 +119,8 @@ describe('FeedController', () => {
 
 		await controller.resetFilters();
 		expect(controller.filters).toEqual({});
-		expect(controller.items.map((item) => item.id)).toEqual([3]);
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+		expect(fetchPage).toHaveBeenCalledTimes(2);
 	});
 
 	it('ignores stale requests after a filter reset', async () => {
@@ -228,5 +229,54 @@ describe('FeedController', () => {
 		await controller.loadMore();
 
 		expect(controller.items.map((item) => item.id)).toEqual([1, 2, 3]);
+	});
+
+	it('reuses cached initial pages when revisiting filters', async () => {
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1)], 1, 30, 1, false))
+			.mockResolvedValueOnce(createResponse([createPhoto(2)], 1, 30, 1, false));
+		const controller = new FeedController({ fetchPage });
+
+		await controller.setFilters({ q: 'fox' });
+		await controller.resetFilters();
+		await controller.setFilters({ q: 'fox' });
+
+		expect(fetchPage).toHaveBeenCalledTimes(2);
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+	});
+
+	it('reuses a cached subsequent page for the active filters', async () => {
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1)], 1, 1, 2, true))
+			.mockResolvedValueOnce(createResponse([createPhoto(2)], 2, 1, 2, false))
+			.mockResolvedValueOnce(createResponse([createPhoto(3)], 1, 1, 1, false));
+		const controller = new FeedController({ perPage: 1, fetchPage });
+
+		await controller.setFilters({ q: 'fox' });
+		await controller.loadMore();
+		await controller.resetFilters();
+		await controller.setFilters({ q: 'fox' });
+		await controller.loadMore();
+
+		expect(fetchPage).toHaveBeenCalledTimes(3);
+		expect(controller.items.map((item) => item.id)).toEqual([1, 2]);
+	});
+
+	it('seeds the page cache when hydrating route-loaded initial data', async () => {
+		const fetchPage = vi.fn<PhotoPageFetcher>();
+		const controller = new FeedController({
+			perPage: 30,
+			filters: { q: 'owl' },
+			fetchPage
+		});
+
+		controller.hydrate(createResponse([createPhoto(1)], 1, 30, 1, false));
+		await controller.loadInitial();
+
+		expect(fetchPage).not.toHaveBeenCalled();
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+		expect(controller.status).toBe('success');
 	});
 });

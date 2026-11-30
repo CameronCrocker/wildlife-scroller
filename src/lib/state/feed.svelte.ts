@@ -63,6 +63,12 @@ export class FeedController {
 	private requestSequence = 0;
 	private inFlight: Promise<void> | null = null;
 	private failedOperation: 'initial' | 'loadMore' | null = null;
+	private readonly pageCache = new Map<string, PaginatedResponse<PhotoItem>>();
+	private readonly inFlightPages = new Map<
+		string,
+		Promise<PaginatedResponse<PhotoItem>>
+	>();
+	private readonly cacheLimit = 100;
 
 	/** Creates a feed controller with optional pagination, filters and fetch adapter. */
 	constructor(options: FeedControllerOptions = {}) {
@@ -93,7 +99,12 @@ export class FeedController {
 
 	/** Updates the active filters and reloads the first page of results. */
 	setFilters = (filters: FeedFilters): Promise<void> => {
-		this.abortActiveRequest();
+		const filtersChanged =
+			(filters.q ?? undefined) !== (this.filters.q ?? undefined) ||
+			(filters.taxonId ?? undefined) !== (this.filters.taxonId ?? undefined) ||
+			(filters.placeId ?? undefined) !== (this.filters.placeId ?? undefined) ||
+			(filters.qualityGrade ?? undefined) !== (this.filters.qualityGrade ?? undefined);
+		if (filtersChanged) this.abortActiveRequest();
 		this.filters = { ...filters };
 		return this.loadInitial();
 	};
@@ -128,6 +139,7 @@ export class FeedController {
 		});
 		this.page = response.pagination.page;
 		this.perPage = response.pagination.perPage;
+		this.cachePage(this.createQuery(response.pagination.page), response);
 		this.totalResults = response.pagination.totalResults;
 		this.hasMore = response.pagination.hasMore;
 		this.status = 'success';
@@ -145,42 +157,44 @@ export class FeedController {
 	private requestPage = (page: number, operation: 'initial' | 'loadMore'): Promise<void> => {
 		this.abortActiveRequest();
 		const sequence = ++this.requestSequence;
-		const abortController = new AbortController();
-		this.activeAbortController = abortController;
 		this.status = 'loading';
 		this.error = null;
 
-		const query: FeedQuery = {
-			...this.filters,
-			page,
-			perPage: this.perPage
-		};
+		const query = this.createQuery(page);
+		const cacheKey = this.createCacheKey(query);
+		const cachedResponse = this.getCachedPage(cacheKey);
+		if (cachedResponse) {
+			this.applyResponse(cachedResponse, operation);
+			return Promise.resolve();
+		}
 
-		const request = this.fetchPage(query, abortController.signal)
+		const existingRequest = this.inFlightPages.get(cacheKey);
+		const abortController = existingRequest ? null : new AbortController();
+		if (abortController) this.activeAbortController = abortController;
+
+		const rawRequest =
+			existingRequest ??
+			this.fetchPage(query, abortController?.signal as AbortSignal).then((response) => {
+				this.cachePage(query, response);
+				return response;
+			});
+
+		if (!existingRequest) {
+			this.inFlightPages.set(cacheKey, rawRequest);
+			void rawRequest.then(
+				() => this.deleteInFlightPage(cacheKey, rawRequest),
+				() => this.deleteInFlightPage(cacheKey, rawRequest)
+			);
+		}
+
+		const request = rawRequest
 			.then((response) => {
-				if (sequence !== this.requestSequence || abortController.signal.aborted) return;
+				if (sequence !== this.requestSequence) return;
 
-				const baseItems = operation === 'initial' ? [] : this.items;
-				const seenIds = new Set(baseItems.map((photo) => photo.id));
-				const uniqueResponseItems = response.items.filter((photo) => {
-					if (seenIds.has(photo.id)) return false;
-					seenIds.add(photo.id);
-					return true;
-				});
-				this.items =
-					operation === 'initial'
-						? [...uniqueResponseItems]
-						: [...baseItems, ...uniqueResponseItems];
-				this.page = response.pagination.page;
-				this.perPage = response.pagination.perPage;
-				this.totalResults = response.pagination.totalResults;
-				this.hasMore = response.pagination.hasMore;
-				this.status = 'success';
-				this.error = null;
-				this.failedOperation = null;
+				this.applyResponse(response, operation);
 			})
 			.catch((caughtError: unknown) => {
-				if (sequence !== this.requestSequence || abortController.signal.aborted) return;
+				if (sequence !== this.requestSequence) return;
 
 				this.status = 'error';
 				this.error =
@@ -198,5 +212,71 @@ export class FeedController {
 
 		this.inFlight = request;
 		return request;
+	};
+
+	private createQuery = (page: number): FeedQuery => ({
+		...this.filters,
+		page,
+		perPage: this.perPage
+	});
+
+	private createCacheKey = (query: FeedQuery): string =>
+		JSON.stringify([
+			query.q ?? null,
+			query.taxonId ?? null,
+			query.placeId ?? null,
+			query.qualityGrade ?? null,
+			query.page,
+			query.perPage
+		]);
+
+	private cachePage = (query: FeedQuery, response: PaginatedResponse<PhotoItem>): void => {
+		const cacheKey = this.createCacheKey(query);
+		this.pageCache.delete(cacheKey);
+		this.pageCache.set(cacheKey, response);
+		while (this.pageCache.size > this.cacheLimit) {
+			const oldestKey = this.pageCache.keys().next().value as string | undefined;
+			if (oldestKey === undefined) break;
+			this.pageCache.delete(oldestKey);
+		}
+	};
+
+	private getCachedPage = (cacheKey: string): PaginatedResponse<PhotoItem> | undefined => {
+		const cached = this.pageCache.get(cacheKey);
+		if (!cached) return undefined;
+		this.pageCache.delete(cacheKey);
+		this.pageCache.set(cacheKey, cached);
+		return cached;
+	};
+
+	private deleteInFlightPage = (
+		cacheKey: string,
+		request: Promise<PaginatedResponse<PhotoItem>>
+	): void => {
+		if (this.inFlightPages.get(cacheKey) === request) this.inFlightPages.delete(cacheKey);
+	};
+
+	private applyResponse = (
+		response: PaginatedResponse<PhotoItem>,
+		operation: 'initial' | 'loadMore'
+	): void => {
+		const baseItems = operation === 'initial' ? [] : this.items;
+		const seenIds = new Set(baseItems.map((photo) => photo.id));
+		const uniqueResponseItems = response.items.filter((photo) => {
+			if (seenIds.has(photo.id)) return false;
+			seenIds.add(photo.id);
+			return true;
+		});
+		this.items =
+			operation === 'initial'
+				? [...uniqueResponseItems]
+				: [...baseItems, ...uniqueResponseItems];
+		this.page = response.pagination.page;
+		this.perPage = response.pagination.perPage;
+		this.totalResults = response.pagination.totalResults;
+		this.hasMore = response.pagination.hasMore;
+		this.status = 'success';
+		this.error = null;
+		this.failedOperation = null;
 	};
 }
