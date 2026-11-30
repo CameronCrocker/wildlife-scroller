@@ -192,3 +192,36 @@ export async function fetchINaturalistPhotos(
 		}
 	};
 }
+
+export async function fetchINaturalistPhotoById(
+	observationId: number,
+	signal?: AbortSignal
+): Promise<PhotoItem | null> {
+	if (!Number.isSafeInteger(observationId) || observationId < 1) {
+		throw new Error('Invalid iNaturalist observation ID.');
+	}
+
+	const upstream = new URL(API_URL);
+	upstream.searchParams.set('id', String(observationId));
+	upstream.searchParams.set('photos', 'true');
+	upstream.searchParams.set('licensed', 'true');
+	upstream.searchParams.set('page', '1');
+	upstream.searchParams.set('per_page', '1');
+
+	const response = await fetch(upstream, {
+		signal,
+		headers: {
+			Accept: 'application/json',
+			'User-Agent': 'WildlifeScroller/1.0 (SvelteKit portfolio application)'
+		},
+		cache: 'no-store'
+	});
+
+	if (!response.ok) {
+		throw new Error(`iNaturalist request failed with status ${response.status}`);
+	}
+
+	const payload = (await response.json()) as INaturalistResponse;
+	const observation = payload.results.find((result) => result.id === observationId);
+	return observation ? normaliseObservation(observation) : null;
+}

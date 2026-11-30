@@ -6,6 +6,8 @@ import type { PaginatedResponse, PhotoItem, QualityGrade } from '#lib/types/phot
 export interface FeedPageControllerOptions {
 	initial: PaginatedResponse<PhotoItem>;
 	filters: FeedFilters;
+	initialPhoto?: PhotoItem | null;
+	initialSelectedPhotoId?: number | null;
 	initialError?: string;
 	fetchPage?: FeedControllerOptions['fetchPage'];
 }
@@ -16,6 +18,7 @@ const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
 export class FeedPageController {
 	readonly feed: FeedController;
 	selectedPhotoId = $state<number | null>(null);
+	private readonly initialPhoto: PhotoItem | null;
 
 	constructor(options: FeedPageControllerOptions) {
 		this.feed = new FeedController({
@@ -24,6 +27,8 @@ export class FeedPageController {
 			fetchPage: options.fetchPage
 		});
 		this.feed.hydrate(options.initial);
+		this.selectedPhotoId = options.initialSelectedPhotoId ?? null;
+		this.initialPhoto = options.initialPhoto ?? null;
 
 		if (options.initialError) {
 			this.feed.status = 'error';
@@ -43,7 +48,8 @@ export class FeedPageController {
 
 	get activePhoto(): PhotoItem | null {
 		const index = this.activePhotoIndex;
-		return index >= 0 ? this.feed.items[index] : null;
+		if (index >= 0) return this.feed.items[index];
+		return this.initialPhoto?.id === this.selectedPhotoId ? this.initialPhoto : null;
 	}
 
 	/** Applies filters and pushes their shareable state into the current URL. */

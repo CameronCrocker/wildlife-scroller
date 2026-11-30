@@ -12,7 +12,11 @@ describe('home page', () => {
 						items: [],
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
-					filters: { qualityGrade: 'research' }
+					filters: { qualityGrade: 'research' },
+					initialError: undefined,
+					initialPhoto: null,
+					initialPhotoError: undefined,
+					selectedPhotoId: null
 				},
 				form: null
 			}

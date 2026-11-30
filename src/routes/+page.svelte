@@ -14,6 +14,8 @@
 	const controller = new FeedPageController({
 		initial: initialData.initial,
 		filters: initialData.filters,
+		initialPhoto: initialData.initialPhoto,
+		initialSelectedPhotoId: initialData.selectedPhotoId,
 		initialError: initialData.initialError
 	});
 	const feed = controller.feed;
@@ -40,6 +42,10 @@
 
 	{#if feed.status === 'error' && feed.error}
 		<FeedErrorBanner message={feed.error} onRetry={() => feed.retry()} />
+	{/if}
+
+	{#if initialData.initialPhotoError}
+		<p class="photo-error" role="alert">{initialData.initialPhotoError}</p>
 	{/if}
 
 	<VirtualGrid
@@ -117,6 +123,11 @@
 		color: #596153;
 		font-size: clamp(1rem, 2vw, 1.2rem);
 		line-height: 1.6;
+	}
+	.photo-error {
+		margin: -1rem 0 1.5rem;
+		color: #8b2f24;
+		font-weight: 700;
 	}
 	.load-more {
 		display: block;

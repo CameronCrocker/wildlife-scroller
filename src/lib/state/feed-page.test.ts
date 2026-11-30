@@ -147,4 +147,18 @@ describe('FeedPageController', () => {
 		expect(new URL(window.location.href).searchParams.has('photo')).toBe(false);
 		expect(window.history.state).toEqual(pageState);
 	});
+
+	it('shows a server-resolved photo that is outside the initial feed page', () => {
+		const linkedPhoto = createPhoto(2);
+		const controller = new FeedPageController({
+			initial: createResponse([createPhoto(1)]),
+			filters: { qualityGrade: 'research' },
+			initialPhoto: linkedPhoto,
+			initialSelectedPhotoId: linkedPhoto.id,
+			fetchPage: vi.fn<PhotoPageFetcher>()
+		});
+
+		expect(controller.activePhoto?.id).toBe(2);
+		expect(controller.activePhotoIndex).toBe(-1);
+	});
 });

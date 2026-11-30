@@ -1,9 +1,16 @@
 import type { PageServerLoad } from './$types';
-import { fetchINaturalistPhotos } from '#lib/server/inaturalist';
+import { fetchINaturalistPhotoById, fetchINaturalistPhotos } from '#lib/server/inaturalist';
 import type { FeedFilters } from '#lib/state/feed.svelte';
-import type { QualityGrade } from '#lib/types/photos';
+import type { PhotoItem, QualityGrade } from '#lib/types/photos';
 
 const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
+
+function parsePhotoId(value: string | null): number | null {
+	if (!value || !/^\d+$/.test(value)) return null;
+
+	const id = Number(value);
+	return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
 
 export const load: PageServerLoad = async ({ url }) => {
 	const q = url.searchParams.get('q')?.trim() || undefined;
@@ -12,27 +19,48 @@ export const load: PageServerLoad = async ({ url }) => {
 		rawQualityGrade && qualityGrades.has(rawQualityGrade as QualityGrade)
 			? (rawQualityGrade as QualityGrade)
 			: 'research';
+	const selectedPhotoId = parsePhotoId(url.searchParams.get('photo'));
 	const filters: FeedFilters = { q, qualityGrade };
 	const abortController = new AbortController();
 	const timeout = setTimeout(() => abortController.abort(), 10_000);
+	let initial = {
+		items: [] as PhotoItem[],
+		pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
+	};
+	let initialError: string | undefined;
 
 	try {
-		const initial = await fetchINaturalistPhotos(
+		initial = await fetchINaturalistPhotos(
 			{ ...filters, page: 1, perPage: 30 },
 			abortController.signal
 		);
-		return { initial, filters };
 	} catch (error) {
 		console.error('Initial wildlife feed request failed', error);
-		return {
-			initial: {
-				items: [],
-				pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
-			},
-			filters,
-			initialError: 'Unable to load wildlife observations.'
-		};
+		initialError = 'Unable to load wildlife observations.';
 	} finally {
 		clearTimeout(timeout);
 	}
+
+	let initialPhoto: PhotoItem | null = null;
+	let initialPhotoError: string | undefined;
+	if (selectedPhotoId !== null && !initial.items.some((photo) => photo.id === selectedPhotoId)) {
+		const photoAbortController = new AbortController();
+		const photoTimeout = setTimeout(() => photoAbortController.abort(), 10_000);
+		try {
+			initialPhoto = await fetchINaturalistPhotoById(selectedPhotoId, photoAbortController.signal);
+			if (!initialPhoto) {
+				initialPhotoError = 'The linked observation could not be found or has no licensed photo.';
+			}
+		} catch (error) {
+			console.error('Linked wildlife observation request failed', error);
+			initialPhotoError =
+				error instanceof Error && error.name === 'AbortError'
+					? 'The linked observation request timed out.'
+					: 'Unable to load the linked wildlife observation.';
+		} finally {
+			clearTimeout(photoTimeout);
+		}
+	}
+
+	return { initial, filters, initialError, initialPhoto, initialPhotoError, selectedPhotoId };
 };
