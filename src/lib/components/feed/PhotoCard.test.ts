@@ -58,11 +58,16 @@ describe('PhotoCard', () => {
 		expect(screen.getByRole('img')).toHaveAttribute('fetchpriority', 'high');
 	});
 
-	it('keeps a uniform tile while retaining source image dimensions', () => {
+	it('reserves a uniform four-by-three tile and retains source image dimensions', () => {
 		const photo = createPhoto();
 		render(PhotoCard, { props: { photo } });
 
-		expect(document.querySelector('.aspect-ratio-box')).toHaveStyle({ aspectRatio: '4 / 3' });
+		expect(document.querySelector('.aspect-ratio-box')).toHaveStyle({
+			aspectRatio: '4 / 3'
+		});
+		expect(document.querySelector('.card-skeleton .skeleton-card')).toHaveStyle({
+			aspectRatio: '4 / 3'
+		});
 		expect(screen.getByRole('img')).toHaveAttribute('width', '2048');
 		expect(screen.getByRole('img')).toHaveAttribute('height', '1365');
 	});

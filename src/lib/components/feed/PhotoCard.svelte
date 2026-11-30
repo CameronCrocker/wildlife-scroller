@@ -3,6 +3,11 @@
 	import PhotoMetaOverlay from './PhotoMetaOverlay.svelte';
 	import SkeletonCard from '#lib/components/ui/SkeletonCard.svelte';
 	import type { PhotoItem } from '#lib/types/photos';
+	import {
+		getValidPhotoDimensions,
+		PHOTO_CARD_ASPECT_HEIGHT,
+		PHOTO_CARD_ASPECT_WIDTH
+	} from './photoAspectRatio';
 
 	interface Props {
 		photo: PhotoItem;
@@ -14,25 +19,7 @@
 
 	let loaded = $state(false);
 
-	const dimensions = $derived(photo.source.dimensions);
-	const width = $derived(
-		dimensions &&
-			Number.isFinite(dimensions.width) &&
-			Number.isFinite(dimensions.height) &&
-			dimensions.width > 0 &&
-			dimensions.height > 0
-			? dimensions.width
-			: 4
-	);
-	const height = $derived(
-		dimensions &&
-			Number.isFinite(dimensions.width) &&
-			Number.isFinite(dimensions.height) &&
-			dimensions.width > 0 &&
-			dimensions.height > 0
-			? dimensions.height
-			: 3
-	);
+	const dimensions = $derived(getValidPhotoDimensions(photo.source.dimensions));
 
 	function openPhoto() {
 		onOpen?.(photo);
@@ -46,10 +33,10 @@
 		onclick={openPhoto}
 		aria-label={`View ${photo.alt}`}
 	>
-		<AspectRatioBox width={4} height={3}>
+		<AspectRatioBox width={PHOTO_CARD_ASPECT_WIDTH} height={PHOTO_CARD_ASPECT_HEIGHT}>
 			{#if !loaded}
 				<div class="card-skeleton">
-					<SkeletonCard width={4} height={3} />
+					<SkeletonCard width={PHOTO_CARD_ASPECT_WIDTH} height={PHOTO_CARD_ASPECT_HEIGHT} />
 				</div>
 			{/if}
 			<img
@@ -58,8 +45,8 @@
 				srcset={`${photo.source.smallUrl} 320w, ${photo.source.mediumUrl} 640w, ${photo.source.largeUrl} 1024w`}
 				sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1100px) calc(50vw - 2rem), 340px"
 				alt={photo.alt}
-				{width}
-				{height}
+				width={dimensions.width}
+				height={dimensions.height}
 				loading={eager ? 'eager' : 'lazy'}
 				fetchpriority={eager ? 'high' : 'auto'}
 				decoding="async"

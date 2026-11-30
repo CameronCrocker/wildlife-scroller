@@ -131,10 +131,6 @@
 		gap: var(--grid-gap);
 		align-items: start;
 	}
-	.grid :global(.aspect-ratio-box),
-	.grid :global(.skeleton-card) {
-		aspect-ratio: 4 / 3;
-	}
 	.virtual-grid__content {
 		position: relative;
 	}

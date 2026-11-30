@@ -1,4 +1,5 @@
 import type { PhotoItem } from '#lib/types/photos';
+import { PHOTO_CARD_ASPECT_HEIGHT, PHOTO_CARD_ASPECT_WIDTH } from './photoAspectRatio';
 
 export interface VirtualGridRow {
 	items: PhotoItem[];
@@ -21,7 +22,10 @@ export function calculateGridLayout(
 
 	for (let index = 0; index < items.length; index += columns) {
 		const rowItems = items.slice(index, index + columns);
-		rows.push({ items: rowItems, height: (columnWidth * 3) / 4 });
+		rows.push({
+			items: rowItems,
+			height: (columnWidth * PHOTO_CARD_ASPECT_HEIGHT) / PHOTO_CARD_ASPECT_WIDTH
+		});
 	}
 
 	return { columns, rows };
