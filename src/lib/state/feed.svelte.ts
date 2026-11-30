@@ -1,4 +1,5 @@
 import type { FeedQuery, PaginatedResponse, PhotoItem } from '#lib/types/photos';
+import type { ApiError, ApiErrorResponse } from '#lib/types/api';
 
 export type FeedStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -10,6 +11,78 @@ export type PhotoPageFetcher = (
 	query: FeedQuery,
 	signal: AbortSignal
 ) => Promise<PaginatedResponse<PhotoItem>>;
+
+export class PhotoRequestError extends Error {
+	readonly apiError: ApiError;
+
+	constructor(apiError: ApiError) {
+		super(apiError.message);
+		this.name = 'PhotoRequestError';
+		this.apiError = apiError;
+	}
+}
+
+function toApiError(error: unknown): ApiError {
+	if (error instanceof PhotoRequestError) return error.apiError;
+	if (
+		typeof error === 'object' &&
+		error !== null &&
+		'name' in error &&
+		error.name === 'AbortError'
+	) {
+		return {
+			code: 'UPSTREAM_TIMEOUT',
+			message: 'The photo request timed out. Please try again.',
+			retryable: true
+		};
+	}
+	if (error instanceof TypeError) {
+		return {
+			code: 'NETWORK_ERROR',
+			message: 'Could not connect to the photo service. Please try again.',
+			retryable: true
+		};
+	}
+	return {
+		code: 'UPSTREAM_ERROR',
+		message:
+			error instanceof Error
+				? error.message
+				: 'Unable to retrieve wildlife observations. Please try again.',
+		retryable: true
+	};
+}
+
+const apiErrorCodes = new Set([
+	'BAD_REQUEST',
+	'UPSTREAM_TIMEOUT',
+	'UPSTREAM_RATE_LIMITED',
+	'UPSTREAM_UNAVAILABLE',
+	'UPSTREAM_INVALID_RESPONSE',
+	'UPSTREAM_ERROR',
+	'NETWORK_ERROR'
+]);
+
+function isApiErrorResponse(payload: unknown): payload is ApiErrorResponse {
+	if (typeof payload !== 'object' || payload === null || !('error' in payload)) return false;
+	const error = payload.error;
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		'code' in error &&
+		typeof error.code === 'string' &&
+		apiErrorCodes.has(error.code) &&
+		'message' in error &&
+		typeof error.message === 'string' &&
+		'retryable' in error &&
+		typeof error.retryable === 'boolean'
+	);
+}
+
+interface CachedPage {
+	response: PaginatedResponse<PhotoItem>;
+	cachedAt: number;
+}
 
 /** Configuration options used when constructing a feed controller. */
 export interface FeedControllerOptions {
@@ -35,7 +108,26 @@ async function fetchPhotoPage(
 	url.searchParams.set('perPage', String(query.perPage));
 
 	const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-	if (!response.ok) throw new Error(`Photo request failed with status ${response.status}`);
+	if (!response.ok) {
+		let payload: unknown;
+		try {
+			payload = await response.json();
+		} catch {
+			throw new PhotoRequestError({
+				code: 'UPSTREAM_ERROR',
+				message: `Photo request failed with status ${response.status}. Please try again.`,
+				retryable: response.status >= 500
+			});
+		}
+
+		if (isApiErrorResponse(payload)) throw new PhotoRequestError(payload.error);
+
+		throw new PhotoRequestError({
+			code: 'UPSTREAM_ERROR',
+			message: `Photo request failed with status ${response.status}. Please try again.`,
+			retryable: response.status >= 500
+		});
+	}
 	return (await response.json()) as PaginatedResponse<PhotoItem>;
 }
 
@@ -46,7 +138,9 @@ export class FeedController {
 	/** Current request lifecycle state. */
 	status = $state<FeedStatus>('idle');
 	/** Human-readable error message for a failed request. */
-	error = $state<string | null>(null);
+	error = $state<ApiError | null>(null);
+	/** True while a bounded stale first page is displayed during revalidation. */
+	isStale = $state(false);
 	/** Current loaded page number. */
 	page = $state(0);
 	/** Number of items requested per page. */
@@ -63,12 +157,11 @@ export class FeedController {
 	private requestSequence = 0;
 	private inFlight: Promise<void> | null = null;
 	private failedOperation: 'initial' | 'loadMore' | null = null;
-	private readonly pageCache = new Map<string, PaginatedResponse<PhotoItem>>();
-	private readonly inFlightPages = new Map<
-		string,
-		Promise<PaginatedResponse<PhotoItem>>
-	>();
+	private readonly pageCache = new Map<string, CachedPage>();
+	private readonly inFlightPages = new Map<string, Promise<PaginatedResponse<PhotoItem>>>();
 	private readonly cacheLimit = 100;
+	private readonly cacheFreshForMs = 120_000;
+	private readonly cacheStaleForMs = 600_000;
 
 	/** Creates a feed controller with optional pagination, filters and fetch adapter. */
 	constructor(options: FeedControllerOptions = {}) {
@@ -86,6 +179,7 @@ export class FeedController {
 		this.page = 0;
 		this.totalResults = 0;
 		this.hasMore = false;
+		this.isStale = false;
 		this.failedOperation = null;
 		return this.requestPage(1, 'initial');
 	};
@@ -117,6 +211,9 @@ export class FeedController {
 		if (this.failedOperation === 'loadMore') {
 			return this.requestPage(this.page + 1, 'loadMore');
 		}
+		if (this.failedOperation === 'initial' && this.isStale) {
+			return this.requestPage(1, 'initial');
+		}
 		return this.loadInitial();
 	};
 
@@ -125,6 +222,7 @@ export class FeedController {
 		this.abortActiveRequest();
 		this.status = 'idle';
 		this.error = null;
+		this.isStale = false;
 		this.inFlight = null;
 	};
 
@@ -144,6 +242,7 @@ export class FeedController {
 		this.hasMore = response.pagination.hasMore;
 		this.status = 'success';
 		this.error = null;
+		this.isStale = false;
 		this.failedOperation = null;
 	};
 
@@ -157,16 +256,19 @@ export class FeedController {
 	private requestPage = (page: number, operation: 'initial' | 'loadMore'): Promise<void> => {
 		this.abortActiveRequest();
 		const sequence = ++this.requestSequence;
-		this.status = 'loading';
-		this.error = null;
-
 		const query = this.createQuery(page);
 		const cacheKey = this.createCacheKey(query);
 		const cachedResponse = this.getCachedPage(cacheKey);
-		if (cachedResponse) {
-			this.applyResponse(cachedResponse, operation);
+		const cachedAge = cachedResponse ? Date.now() - cachedResponse.cachedAt : Infinity;
+		if (cachedResponse && cachedAge <= this.cacheFreshForMs) {
+			this.applyResponse(cachedResponse.response, operation);
 			return Promise.resolve();
 		}
+		if (cachedResponse && page === 1 && cachedAge <= this.cacheFreshForMs + this.cacheStaleForMs) {
+			this.applyResponse(cachedResponse.response, operation, true);
+		}
+		this.status = 'loading';
+		this.error = null;
 
 		const existingRequest = this.inFlightPages.get(cacheKey);
 		const abortController = existingRequest ? null : new AbortController();
@@ -197,10 +299,7 @@ export class FeedController {
 				if (sequence !== this.requestSequence) return;
 
 				this.status = 'error';
-				this.error =
-					caughtError instanceof Error
-						? caughtError.message
-						: 'Unable to retrieve wildlife observations.';
+				this.error = toApiError(caughtError);
 				this.failedOperation = operation;
 			})
 			.finally(() => {
@@ -233,7 +332,7 @@ export class FeedController {
 	private cachePage = (query: FeedQuery, response: PaginatedResponse<PhotoItem>): void => {
 		const cacheKey = this.createCacheKey(query);
 		this.pageCache.delete(cacheKey);
-		this.pageCache.set(cacheKey, response);
+		this.pageCache.set(cacheKey, { response, cachedAt: Date.now() });
 		while (this.pageCache.size > this.cacheLimit) {
 			const oldestKey = this.pageCache.keys().next().value as string | undefined;
 			if (oldestKey === undefined) break;
@@ -241,7 +340,7 @@ export class FeedController {
 		}
 	};
 
-	private getCachedPage = (cacheKey: string): PaginatedResponse<PhotoItem> | undefined => {
+	private getCachedPage = (cacheKey: string): CachedPage | undefined => {
 		const cached = this.pageCache.get(cacheKey);
 		if (!cached) return undefined;
 		this.pageCache.delete(cacheKey);
@@ -258,7 +357,8 @@ export class FeedController {
 
 	private applyResponse = (
 		response: PaginatedResponse<PhotoItem>,
-		operation: 'initial' | 'loadMore'
+		operation: 'initial' | 'loadMore',
+		isStale = false
 	): void => {
 		const baseItems = operation === 'initial' ? [] : this.items;
 		const seenIds = new Set(baseItems.map((photo) => photo.id));
@@ -268,15 +368,14 @@ export class FeedController {
 			return true;
 		});
 		this.items =
-			operation === 'initial'
-				? [...uniqueResponseItems]
-				: [...baseItems, ...uniqueResponseItems];
+			operation === 'initial' ? [...uniqueResponseItems] : [...baseItems, ...uniqueResponseItems];
 		this.page = response.pagination.page;
 		this.perPage = response.pagination.perPage;
 		this.totalResults = response.pagination.totalResults;
 		this.hasMore = response.pagination.hasMore;
 		this.status = 'success';
 		this.error = null;
+		this.isStale = isStale;
 		this.failedOperation = null;
 	};
 }

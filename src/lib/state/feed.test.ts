@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PaginatedResponse, PhotoItem } from '#lib/types/photos';
-import { FeedController, type PhotoPageFetcher } from './feed.svelte';
+import { FeedController, PhotoRequestError, type PhotoPageFetcher } from './feed.svelte';
 
 function createPhoto(id: number): PhotoItem {
 	return {
@@ -155,12 +155,76 @@ describe('FeedController', () => {
 		await controller.loadInitial();
 
 		expect(controller.status).toBe('error');
-		expect(controller.error).toBe('Network unavailable');
+		expect(controller.error).toMatchObject({
+			code: 'UPSTREAM_ERROR',
+			message: 'Network unavailable',
+			retryable: true
+		});
 		expect(controller.items).toEqual([]);
 
 		await controller.retry();
 		expect(controller.status).toBe('success');
 		expect(controller.items.map((item) => item.id)).toEqual([1]);
+	});
+
+	it.each([
+		[new DOMException('The operation was aborted.', 'AbortError'), 'UPSTREAM_TIMEOUT'],
+		[new TypeError('fetch failed'), 'NETWORK_ERROR']
+	])('maps rejected requests to the correct typed error', async (failure, code) => {
+		const controller = new FeedController({
+			fetchPage: vi.fn<PhotoPageFetcher>().mockRejectedValue(failure)
+		});
+
+		await controller.loadInitial();
+
+		expect(controller.error).toMatchObject({ code, retryable: true });
+	});
+
+	it('preserves typed API errors from the photos proxy', async () => {
+		const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					error: {
+						code: 'UPSTREAM_RATE_LIMITED',
+						message: 'Please retry shortly.',
+						retryable: true
+					}
+				}),
+				{ status: 429, headers: { 'Content-Type': 'application/json' } }
+			)
+		);
+		const controller = new FeedController();
+
+		try {
+			await controller.loadInitial();
+			expect(controller.error).toEqual({
+				code: 'UPSTREAM_RATE_LIMITED',
+				message: 'Please retry shortly.',
+				retryable: true
+			});
+		} finally {
+			fetchMock.mockRestore();
+		}
+	});
+
+	it('retains explicit retry information on typed request errors', async () => {
+		const controller = new FeedController({
+			fetchPage: vi.fn<PhotoPageFetcher>().mockRejectedValue(
+				new PhotoRequestError({
+					code: 'BAD_REQUEST',
+					message: 'The request is invalid.',
+					retryable: false
+				})
+			)
+		});
+
+		await controller.loadInitial();
+
+		expect(controller.error).toEqual({
+			code: 'BAD_REQUEST',
+			message: 'The request is invalid.',
+			retryable: false
+		});
 	});
 
 	it('retries the failed pagination request without losing loaded items', async () => {
@@ -265,6 +329,105 @@ describe('FeedController', () => {
 
 		expect(fetchPage).toHaveBeenCalledTimes(2);
 		expect(controller.items.map((item) => item.id)).toEqual([1]);
+	});
+
+	it('shows bounded stale page-one data immediately while refreshing it', async () => {
+		const originalResponse = createResponse([createPhoto(1)], 1, 30, 1, false);
+		let resolveRefresh!: (response: PaginatedResponse<PhotoItem>) => void;
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(originalResponse)
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveRefresh = resolve;
+					})
+			);
+		const controller = new FeedController({ fetchPage });
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+
+		await controller.loadInitial();
+		clock.mockReturnValue(122_000);
+		const refresh = controller.loadInitial();
+
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+		expect(controller.isStale).toBe(true);
+		expect(controller.status).toBe('loading');
+
+		resolveRefresh(createResponse([createPhoto(2)], 1, 30, 1, false));
+		await refresh;
+
+		expect(controller.items.map((item) => item.id)).toEqual([2]);
+		expect(controller.isStale).toBe(false);
+		expect(controller.status).toBe('success');
+		clock.mockRestore();
+	});
+
+	it('keeps stale data and exposes a retryable error when revalidation fails', async () => {
+		let resolveRetry!: (response: PaginatedResponse<PhotoItem>) => void;
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1)], 1, 30, 1, false))
+			.mockRejectedValueOnce(new Error('Refresh unavailable'))
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveRetry = resolve;
+					})
+			);
+		const controller = new FeedController({ fetchPage });
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+
+		await controller.loadInitial();
+		clock.mockReturnValue(122_000);
+		await controller.loadInitial();
+
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+		expect(controller.isStale).toBe(true);
+		expect(controller.status).toBe('error');
+		expect(controller.error).toMatchObject({
+			code: 'UPSTREAM_ERROR',
+			retryable: true
+		});
+
+		const retry = controller.retry();
+		expect(controller.items.map((item) => item.id)).toEqual([1]);
+		expect(controller.isStale).toBe(true);
+		expect(controller.status).toBe('loading');
+
+		resolveRetry(createResponse([createPhoto(2)], 1, 30, 1, false));
+		await retry;
+		expect(controller.items.map((item) => item.id)).toEqual([2]);
+		expect(controller.isStale).toBe(false);
+		expect(controller.status).toBe('success');
+		clock.mockRestore();
+	});
+
+	it('does not serve stale data beyond the configured stale window', async () => {
+		let resolveRefresh!: (response: PaginatedResponse<PhotoItem>) => void;
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1)], 1, 30, 1, false))
+			.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						resolveRefresh = resolve;
+					})
+			);
+		const controller = new FeedController({ fetchPage });
+		const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+
+		await controller.loadInitial();
+		clock.mockReturnValue(722_000);
+		const refresh = controller.loadInitial();
+
+		expect(controller.items).toEqual([]);
+		expect(controller.isStale).toBe(false);
+		expect(controller.status).toBe('loading');
+
+		resolveRefresh(createResponse([createPhoto(2)], 1, 30, 1, false));
+		await refresh;
+		clock.mockRestore();
 	});
 
 	it('reuses a cached subsequent page for the active filters', async () => {
