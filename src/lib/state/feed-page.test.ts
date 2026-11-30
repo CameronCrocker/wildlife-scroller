@@ -1,7 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import type { PaginatedResponse, PhotoItem } from '#lib/types/photos';
 import type { PhotoPageFetcher } from './feed.svelte';
 import { FeedPageController } from './feed-page.svelte';
+
+const { mockGoto, pageState } = vi.hoisted(() => {
+	const pageState = { activePanel: 'feed' };
+	const mockGoto = vi.fn(async (url: string | URL, options: { state: object }) => {
+		window.history.pushState(options.state, '', url);
+	});
+
+	return { mockGoto, pageState };
+});
+
+vi.mock('$app/navigation', () => ({ goto: mockGoto }));
+vi.mock('$app/state', () => ({ page: { state: pageState } }));
 
 function createPhoto(id: number): PhotoItem {
 	return {
@@ -49,6 +63,7 @@ function createResponse(
 
 afterEach(() => {
 	window.history.replaceState({}, '', '/');
+	mockGoto.mockClear();
 });
 
 describe('FeedPageController', () => {
@@ -68,6 +83,11 @@ describe('FeedPageController', () => {
 		expect(url.searchParams.get('qualityGrade')).toBe('casual');
 		expect(url.searchParams.get('photo')).toBe('3');
 		expect(url.searchParams.get('sort')).toBe('recent');
+		expect(window.history.state).toEqual(pageState);
+		expect(goto).toHaveBeenCalledWith(
+			expect.any(URL),
+			expect.objectContaining({ shallow: true, state: page.state })
+		);
 		expect(controller.filters).toEqual({ q: 'fox', qualityGrade: 'casual' });
 		expect(fetchPage).toHaveBeenCalledWith(
 			expect.objectContaining({ q: 'fox', qualityGrade: 'casual', page: 1 }),
@@ -107,23 +127,24 @@ describe('FeedPageController', () => {
 		expect(controller.selectedPhotoId).toBe(1);
 	});
 
-	it('keeps lightbox navigation and URL selection in the controller', () => {
+	it('keeps lightbox navigation and URL selection in the controller', async () => {
 		const controller = new FeedPageController({
 			initial: createResponse([createPhoto(1), createPhoto(2), createPhoto(3)]),
 			filters: { qualityGrade: 'research' },
 			fetchPage: vi.fn<PhotoPageFetcher>()
 		});
 
-		controller.openPhoto(2);
-		controller.nextPhoto();
+		await controller.openPhoto(2);
+		await controller.nextPhoto();
 		expect(controller.selectedPhotoId).toBe(3);
 		expect(controller.activePhoto?.id).toBe(3);
 		expect(new URL(window.location.href).searchParams.get('photo')).toBe('3');
 
-		controller.previousPhoto();
+		await controller.previousPhoto();
 		expect(controller.selectedPhotoId).toBe(2);
-		controller.closePhoto();
+		await controller.closePhoto();
 		expect(controller.selectedPhotoId).toBeNull();
 		expect(new URL(window.location.href).searchParams.has('photo')).toBe(false);
+		expect(window.history.state).toEqual(pageState);
 	});
 });

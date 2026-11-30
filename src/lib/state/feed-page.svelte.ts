@@ -1,3 +1,5 @@
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { FeedController, type FeedControllerOptions, type FeedFilters } from './feed.svelte';
 import type { PaginatedResponse, PhotoItem, QualityGrade } from '#lib/types/photos';
 
@@ -45,10 +47,10 @@ export class FeedPageController {
 	}
 
 	/** Applies filters and pushes their shareable state into the current URL. */
-	applyFilters = (query: string, qualityGrade: QualityGrade): Promise<void> => {
+	applyFilters = async (query: string, qualityGrade: QualityGrade): Promise<void> => {
 		const filters = { ...this.filters, q: query.trim() || undefined, qualityGrade };
-		this.writeFiltersToUrl(filters);
-		return this.feed.setFilters(filters);
+		await this.writeFiltersToUrl(filters);
+		await this.feed.setFilters(filters);
 	};
 
 	/** Reads URL state and applies browser back/forward changes to the feed. */
@@ -85,39 +87,46 @@ export class FeedPageController {
 		return () => window.removeEventListener('popstate', handlePopState);
 	};
 
-	openPhoto = (photoId: number): void => this.writePhotoToUrl(photoId);
+	openPhoto = (photoId: number): Promise<void> => this.writePhotoToUrl(photoId);
 
-	closePhoto = (): void => this.writePhotoToUrl(null);
+	closePhoto = (): Promise<void> => this.writePhotoToUrl(null);
 
-	previousPhoto = (): void => {
+	previousPhoto = (): Promise<void> => {
 		if (this.activePhotoIndex > 0) {
-			this.writePhotoToUrl(this.feed.items[this.activePhotoIndex - 1].id);
+			return this.writePhotoToUrl(this.feed.items[this.activePhotoIndex - 1].id);
 		}
+		return Promise.resolve();
 	};
 
-	nextPhoto = (): void => {
+	nextPhoto = (): Promise<void> => {
 		if (this.activePhotoIndex >= 0 && this.activePhotoIndex < this.feed.items.length - 1) {
-			this.writePhotoToUrl(this.feed.items[this.activePhotoIndex + 1].id);
+			return this.writePhotoToUrl(this.feed.items[this.activePhotoIndex + 1].id);
 		}
+		return Promise.resolve();
 	};
 
-	private writeFiltersToUrl = (filters: FeedFilters): void => {
+	private writeFiltersToUrl = async (filters: FeedFilters): Promise<void> => {
 		if (typeof window === 'undefined') return;
 
 		const url = new URL(window.location.href);
 		if (filters.q) url.searchParams.set('q', filters.q);
 		else url.searchParams.delete('q');
 		url.searchParams.set('qualityGrade', filters.qualityGrade ?? 'research');
-		window.history.pushState({}, '', url);
+		await this.navigateToUrl(url);
 	};
 
-	private writePhotoToUrl = (photoId: number | null): void => {
+	private writePhotoToUrl = async (photoId: number | null): Promise<void> => {
 		if (typeof window === 'undefined') return;
 
 		const url = new URL(window.location.href);
 		if (photoId === null) url.searchParams.delete('photo');
 		else url.searchParams.set('photo', String(photoId));
-		window.history.pushState({}, '', url);
 		this.selectedPhotoId = photoId;
+		await this.navigateToUrl(url);
+	};
+
+	private navigateToUrl = (url: URL): Promise<void> => {
+		if (typeof window === 'undefined') return Promise.resolve();
+		return goto(url, { shallow: true, state: page.state });
 	};
 }
