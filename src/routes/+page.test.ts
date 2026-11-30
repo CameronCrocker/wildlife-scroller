@@ -13,7 +13,7 @@ describe('home page', () => {
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' },
-					initialError: undefined,
+					initialError: null,
 					initialPhoto: null,
 					initialPhotoError: undefined,
 					selectedPhotoId: null
@@ -37,7 +37,7 @@ describe('home page', () => {
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' },
-					initialError: undefined,
+					initialError: null,
 					initialPhoto: null,
 					initialPhotoError: 'The photo could not be loaded.',
 					selectedPhotoId: null
@@ -48,5 +48,32 @@ describe('home page', () => {
 
 		expect(screen.getByRole('alert')).toHaveTextContent('The photo could not be loaded.');
 		expect(screen.getByRole('alert').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('shows typed feed errors without offering a retry for non-retryable failures', () => {
+		render(Page, {
+			props: {
+				params: {},
+				data: {
+					initial: {
+						items: [],
+						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
+					},
+					filters: { qualityGrade: 'research' },
+					initialError: {
+						code: 'BAD_REQUEST',
+						message: 'The feed request is invalid.',
+						retryable: false
+					},
+					initialPhoto: null,
+					initialPhotoError: undefined,
+					selectedPhotoId: null
+				},
+				form: null
+			}
+		});
+
+		expect(screen.getByRole('alert')).toHaveTextContent('The feed request is invalid.');
+		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 	});
 });

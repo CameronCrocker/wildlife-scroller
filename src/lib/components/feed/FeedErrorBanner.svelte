@@ -1,15 +1,18 @@
 <script lang="ts">
 	interface Props {
 		message: string;
+		retryable?: boolean;
 		onRetry: () => void;
 	}
 
-	let { message, onRetry }: Props = $props();
+	let { message, retryable = true, onRetry }: Props = $props();
 </script>
 
 <section class="error-banner" role="alert">
 	<p>{message}</p>
-	<button type="button" onclick={onRetry}>Try again</button>
+	{#if retryable}
+		<button type="button" onclick={onRetry}>Try again</button>
+	{/if}
 </section>
 
 <style>

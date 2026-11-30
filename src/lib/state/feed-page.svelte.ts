@@ -2,13 +2,14 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { FeedController, type FeedControllerOptions, type FeedFilters } from './feed.svelte';
 import type { PaginatedResponse, PhotoItem, QualityGrade } from '#lib/types/photos';
+import type { ApiError } from '#lib/types/api';
 
 export interface FeedPageControllerOptions {
 	initial: PaginatedResponse<PhotoItem>;
 	filters: FeedFilters;
 	initialPhoto?: PhotoItem | null;
 	initialSelectedPhotoId?: number | null;
-	initialError?: string;
+	initialError?: ApiError | null;
 	fetchPage?: FeedControllerOptions['fetchPage'];
 }
 

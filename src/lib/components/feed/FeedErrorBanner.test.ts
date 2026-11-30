@@ -13,4 +13,13 @@ describe('FeedErrorBanner', () => {
 		await user.click(screen.getByRole('button', { name: 'Try again' }));
 		expect(onRetry).toHaveBeenCalledOnce();
 	});
+
+	it('omits retry when the failure is not retryable', () => {
+		render(FeedErrorBanner, {
+			props: { message: 'The request is invalid.', retryable: false, onRetry: vi.fn() }
+		});
+
+		expect(screen.getByRole('alert')).toHaveTextContent('The request is invalid.');
+		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+	});
 });

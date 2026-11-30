@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import FeedFilters from '#lib/components/feed/FeedFilters.svelte';
 	import FeedErrorBanner from '#lib/components/feed/FeedErrorBanner.svelte';
+	import FeedStaleNotice from '#lib/components/feed/FeedStaleNotice.svelte';
 	import PhotoErrorBanner from '#lib/components/feed/PhotoErrorBanner.svelte';
 	import FeedSentinel from '#lib/components/feed/FeedSentinel.svelte';
 	import VirtualGrid from '#lib/components/feed/VirtualGrid.svelte';
@@ -42,7 +43,14 @@
 	<FeedFilters {query} {qualityGrade} onApply={controller.applyFilters} />
 
 	{#if feed.status === 'error' && feed.error}
-		<FeedErrorBanner message={feed.error} onRetry={() => feed.retry()} />
+		<FeedErrorBanner
+			message={feed.error.message}
+			retryable={feed.error.retryable}
+			onRetry={() => feed.retry()}
+		/>
+	{/if}
+	{#if feed.isStale}
+		<FeedStaleNotice refreshing={feed.status !== 'error'} />
 	{/if}
 
 	{#if initialData.initialPhotoError}
@@ -64,7 +72,7 @@
 		<button
 			class="load-more"
 			type="button"
-			disabled={feed.status === 'loading'}
+			disabled={feed.status === 'loading' || (feed.status === 'error' && !feed.error?.retryable)}
 			onclick={() => feed.loadMore()}
 		>
 			{feed.status === 'loading' ? 'Loading…' : 'Load more'}
