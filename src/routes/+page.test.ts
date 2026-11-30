@@ -26,4 +26,27 @@ describe('home page', () => {
 		expect(screen.getByRole('search')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'Apply filters' })).toBeInTheDocument();
 	});
+
+	it('shows initial photo errors in an accessible alert', () => {
+		render(Page, {
+			props: {
+				params: {},
+				data: {
+					initial: {
+						items: [],
+						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
+					},
+					filters: { qualityGrade: 'research' },
+					initialError: undefined,
+					initialPhoto: null,
+					initialPhotoError: 'The photo could not be loaded.',
+					selectedPhotoId: null
+				},
+				form: null
+			}
+		});
+
+		expect(screen.getByRole('alert')).toHaveTextContent('The photo could not be loaded.');
+		expect(screen.getByRole('alert').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
 });

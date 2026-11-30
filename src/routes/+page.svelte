@@ -4,6 +4,7 @@
 	import { untrack } from 'svelte';
 	import FeedFilters from '#lib/components/feed/FeedFilters.svelte';
 	import FeedErrorBanner from '#lib/components/feed/FeedErrorBanner.svelte';
+	import PhotoErrorBanner from '#lib/components/feed/PhotoErrorBanner.svelte';
 	import FeedSentinel from '#lib/components/feed/FeedSentinel.svelte';
 	import VirtualGrid from '#lib/components/feed/VirtualGrid.svelte';
 	import { FeedPageController } from '#lib/state/feed-page.svelte';
@@ -45,7 +46,7 @@
 	{/if}
 
 	{#if initialData.initialPhotoError}
-		<p class="photo-error" role="alert">{initialData.initialPhotoError}</p>
+		<PhotoErrorBanner message={initialData.initialPhotoError} />
 	{/if}
 
 	<VirtualGrid
@@ -123,11 +124,6 @@
 		color: #596153;
 		font-size: clamp(1rem, 2vw, 1.2rem);
 		line-height: 1.6;
-	}
-	.photo-error {
-		margin: -1rem 0 1.5rem;
-		color: #8b2f24;
-		font-weight: 700;
 	}
 	.load-more {
 		display: block;
