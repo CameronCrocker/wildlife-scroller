@@ -182,6 +182,27 @@ describe('FeedController', () => {
 		expect(controller.items.map((item) => item.id)).toEqual([1, 2]);
 	});
 
+	it('requires an explicit retry after load-more fails', async () => {
+		const fetchPage = vi
+			.fn<PhotoPageFetcher>()
+			.mockResolvedValueOnce(createResponse([createPhoto(1)], 1, 1, 2, true))
+			.mockRejectedValueOnce(new Error('Second page unavailable'))
+			.mockResolvedValueOnce(createResponse([createPhoto(2)], 2, 1, 2, false));
+		const controller = new FeedController({ perPage: 1, fetchPage });
+
+		await controller.loadInitial();
+		await controller.loadMore();
+
+		expect(controller.status).toBe('error');
+		expect(controller.hasMore).toBe(true);
+		expect(fetchPage).toHaveBeenCalledTimes(2);
+
+		await controller.retry();
+
+		expect(controller.status).toBe('success');
+		expect(fetchPage).toHaveBeenCalledTimes(3);
+	});
+
 	it('aborts an active request without treating it as an application failure', async () => {
 		const fetchPage = vi.fn<PhotoPageFetcher>().mockImplementation(
 			(_query, signal) =>

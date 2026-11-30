@@ -56,7 +56,7 @@
 	/>
 
 	<FeedSentinel
-		disabled={!feed.hasMore || feed.status === 'loading'}
+		disabled={!feed.hasMore || feed.status === 'loading' || feed.status === 'error'}
 		onVisible={() => void feed.loadMore()}
 	/>
 
