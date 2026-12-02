@@ -28,6 +28,8 @@
 	let closeButton: HTMLButtonElement;
 	let loadedPhotoId = $state<number | null>(null);
 	let failedPhotoId = $state<number | null>(null);
+	let retryingPhotoId = $state<number | null>(null);
+	let retryAttempt = $state(0);
 	let decodeRequest = 0;
 	const decodedPhotoUrls = new Set<string>();
 	const decodedPhotoCacheLimit = 3;
@@ -71,6 +73,7 @@
 		const sourceUrl = photo.source.originalUrl;
 		loadedPhotoId = hasDecodedPhoto(sourceUrl) ? photo.id : null;
 		failedPhotoId = null;
+		retryingPhotoId = null;
 		decodeRequest += 1;
 		void photo.id;
 		void sourceUrl;
@@ -113,6 +116,7 @@
 				decodedPhotoUrls.delete(photo.source.originalUrl);
 				loadedPhotoId = null;
 				failedPhotoId = photoId;
+				retryingPhotoId = null;
 			}
 			return;
 		}
@@ -120,6 +124,7 @@
 		if (request === decodeRequest && photo.id === photoId) {
 			rememberDecodedPhoto(photo.source.originalUrl);
 			loadedPhotoId = photoId;
+			retryingPhotoId = null;
 		}
 	}
 
@@ -129,7 +134,17 @@
 			decodedPhotoUrls.delete(photo.source.originalUrl);
 			loadedPhotoId = null;
 			failedPhotoId = photoId;
+			retryingPhotoId = null;
 		}
+	}
+
+	function retryImage(): void {
+		if (failedPhotoId !== photo.id || retryingPhotoId === photo.id) return;
+		failedPhotoId = null;
+		retryingPhotoId = photo.id;
+		loadedPhotoId = null;
+		decodeRequest += 1;
+		retryAttempt += 1;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -183,23 +198,53 @@
 					<SkeletonCard width={4} height={3} />
 				</div>
 			{/if}
-			<img
-				class:loaded={loadedPhotoId === photo.id}
-				src={photo.source.originalUrl}
-				srcset={imageSrcset(photo)}
-				sizes={lightboxImageSizes}
-				alt={photo.alt}
-				decoding="async"
-				fetchpriority="high"
-				onload={(event) => {
-					if (event.currentTarget instanceof HTMLImageElement) {
-						void handleImageLoad(event.currentTarget, photo.id);
-					}
-				}}
-				onerror={() => handleImageError(photo.id)}
-			/>
-			{#if failedPhotoId === photo.id}
-				<p class="media-error" role="status">This photo could not be loaded.</p>
+			{#key retryAttempt}
+				<img
+					class:loaded={loadedPhotoId === photo.id}
+					src={photo.source.originalUrl}
+					srcset={imageSrcset(photo)}
+					sizes={lightboxImageSizes}
+					alt={photo.alt}
+					decoding="async"
+					fetchpriority="high"
+					onload={(event) => {
+						if (event.currentTarget instanceof HTMLImageElement) {
+							void handleImageLoad(event.currentTarget, photo.id);
+						}
+					}}
+					onerror={() => handleImageError(photo.id)}
+				/>
+			{/key}
+			{#if failedPhotoId === photo.id || retryingPhotoId === photo.id}
+				<div class="media-error" role={retryingPhotoId === photo.id ? 'status' : 'alert'}>
+					<button
+						class="media-retry"
+						type="button"
+						aria-disabled={retryingPhotoId === photo.id}
+						onclick={retryImage}
+					>
+						<svg
+							class:spinning={retryingPhotoId === photo.id}
+							aria-hidden="true"
+							focusable="false"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M20 7v5h-5" />
+							<path d="M20 12a8 8 0 0 0-14.9-4M4 17v-5h5" />
+							<path d="M4 12a8 8 0 0 0 14.9 4" />
+						</svg>
+						<span>
+							{retryingPhotoId === photo.id
+								? 'Retrying photo…'
+								: 'This photo could not be loaded. Click to retry'}
+						</span>
+					</button>
+				</div>
 			{/if}
 		</div>
 
@@ -260,10 +305,57 @@
 	}
 	.media-error {
 		position: absolute;
-		z-index: 2;
-		margin: 1rem;
-		color: white;
-		text-align: center;
+		inset: 0;
+		z-index: 3;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+	}
+	.media-retry {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		max-width: min(100%, 25rem);
+		border: 1px solid rgb(23 32 25 / 0.18);
+		border-radius: 1rem;
+		padding: 0.9rem 1.1rem;
+		background: #f4f1e8;
+		color: #172019;
+		font: inherit;
+		font-weight: 700;
+		line-height: 1.45;
+		text-align: left;
+		box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+		cursor: pointer;
+		transition:
+			background-color 150ms ease,
+			transform 150ms ease;
+	}
+	.media-retry:hover:not([aria-disabled='true']) {
+		transform: translateY(-1px);
+		background: #fff;
+	}
+	.media-retry:focus-visible {
+		outline: 3px solid #e6b85c;
+		outline-offset: 3px;
+	}
+	.media-retry[aria-disabled='true'] {
+		opacity: 0.9;
+		cursor: wait;
+	}
+	.media-retry svg {
+		flex: none;
+		width: 1.3rem;
+		height: 1.3rem;
+		color: #1d4a31;
+	}
+	.media-retry svg.spinning {
+		animation: spin 900ms linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.media-loader :global(.skeleton-card) {
 		height: 100%;
@@ -383,6 +475,11 @@
 	@media (prefers-reduced-motion: reduce) {
 		.lightbox {
 			backdrop-filter: none;
+		}
+		.media-retry,
+		.media-retry svg.spinning {
+			transition: none;
+			animation: none;
 		}
 	}
 </style>

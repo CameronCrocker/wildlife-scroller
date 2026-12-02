@@ -272,8 +272,54 @@ describe('PhotoLightbox', () => {
 
 		await fireEvent.load(image);
 
-		expect(await screen.findByRole('status')).toHaveTextContent('This photo could not be loaded.');
+		expect(
+			await screen.findByRole('button', {
+				name: 'This photo could not be loaded. Click to retry'
+			})
+		).toBeInTheDocument();
 		expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeInTheDocument();
 		expect(image).not.toHaveClass('loaded');
+	});
+
+	it('retries a failed image and reports when the retry is in progress', async () => {
+		const user = userEvent.setup();
+		const { container } = render(PhotoLightbox, {
+			props: {
+				photo: createPhoto(),
+				onClose: vi.fn(),
+				onPrevious: vi.fn(),
+				onNext: vi.fn()
+			}
+		});
+		const originalImage = container.querySelector('.media img')!;
+		await fireEvent.error(originalImage);
+
+		const retryButton = screen.getByRole('button', {
+			name: 'This photo could not be loaded. Click to retry'
+		});
+		expect(retryButton.closest('[role="alert"]')).toBeInTheDocument();
+		expect(retryButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+		await user.click(retryButton);
+
+		const retryingButton = screen.getByRole('button', { name: 'Retrying photo…' });
+		expect(retryingButton).toHaveAttribute('aria-disabled', 'true');
+		expect(retryingButton.closest('[role="status"]')).toBeInTheDocument();
+		expect(container.querySelector('[aria-label="Loading photo"]')).toBeInTheDocument();
+
+		const retriedImage = container.querySelector('.media img')!;
+		expect(retriedImage).not.toBe(originalImage);
+		Object.defineProperty(retriedImage, 'decode', {
+			value: vi.fn().mockResolvedValue(undefined)
+		});
+		await fireEvent.load(retriedImage);
+
+		await waitFor(() => {
+			expect(retriedImage).toHaveClass('loaded');
+			expect(screen.queryByRole('button', { name: 'Retrying photo…' })).not.toBeInTheDocument();
+			expect(
+				screen.queryByRole('button', { name: 'This photo could not be loaded. Click to retry' })
+			).not.toBeInTheDocument();
+		});
 	});
 });
