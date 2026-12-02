@@ -5,6 +5,8 @@
 
 	interface Props {
 		photo: PhotoItem;
+		previousPhoto?: PhotoItem | null;
+		nextPhoto?: PhotoItem | null;
 		hasPrevious?: boolean;
 		hasNext?: boolean;
 		onClose: () => void;
@@ -14,6 +16,8 @@
 
 	let {
 		photo,
+		previousPhoto = null,
+		nextPhoto = null,
 		hasPrevious = false,
 		hasNext = false,
 		onClose,
@@ -22,6 +26,33 @@
 	}: Props = $props();
 
 	let closeButton: HTMLButtonElement;
+	let loadedPhotoId = $state<number | null>(null);
+	let failedPhotoId = $state<number | null>(null);
+	let decodeRequest = 0;
+	const decodedPhotoUrls = new Set<string>();
+	const decodedPhotoCacheLimit = 3;
+
+	const lightboxImageSizes = '(max-width: 760px) calc(100vw - 2rem), calc(75vw - 4rem)';
+
+	function rememberDecodedPhoto(url: string): void {
+		decodedPhotoUrls.delete(url);
+		decodedPhotoUrls.add(url);
+
+		if (decodedPhotoUrls.size > decodedPhotoCacheLimit) {
+			const oldestUrl = decodedPhotoUrls.values().next().value;
+			if (oldestUrl !== undefined) decodedPhotoUrls.delete(oldestUrl);
+		}
+	}
+
+	function hasDecodedPhoto(url: string): boolean {
+		if (!decodedPhotoUrls.has(url)) return false;
+		rememberDecodedPhoto(url);
+		return true;
+	}
+
+	function imageSrcset(item: PhotoItem): string {
+		return `${item.source.smallUrl} 320w, ${item.source.mediumUrl} 640w, ${item.source.largeUrl} 1024w, ${item.source.originalUrl} 2048w`;
+	}
 
 	$effect(() => {
 		const previouslyFocused =
@@ -36,6 +67,71 @@
 		};
 	});
 
+	$effect(() => {
+		const sourceUrl = photo.source.originalUrl;
+		loadedPhotoId = hasDecodedPhoto(sourceUrl) ? photo.id : null;
+		failedPhotoId = null;
+		decodeRequest += 1;
+		void photo.id;
+		void sourceUrl;
+
+		return () => {
+			decodeRequest += 1;
+		};
+	});
+
+	$effect(() => {
+		const candidates = [previousPhoto, nextPhoto].filter(
+			(item): item is PhotoItem => item !== null && item.id !== photo.id
+		);
+		const uniqueCandidates = [...new Map(candidates.map((item) => [item.id, item])).values()];
+		const preloadedImages = uniqueCandidates.map((item) => {
+			const image = new Image();
+			image.decoding = 'async';
+			image.loading = 'eager';
+			image.fetchPriority = 'low';
+			image.sizes = lightboxImageSizes;
+			image.srcset = imageSrcset(item);
+			image.src = item.source.originalUrl;
+			return image;
+		});
+
+		return () => {
+			for (const image of preloadedImages) {
+				image.removeAttribute('srcset');
+				image.removeAttribute('src');
+			}
+		};
+	});
+
+	async function handleImageLoad(image: HTMLImageElement, photoId: number): Promise<void> {
+		const request = ++decodeRequest;
+		try {
+			await image.decode();
+		} catch {
+			if (request === decodeRequest && photo.id === photoId) {
+				decodedPhotoUrls.delete(photo.source.originalUrl);
+				loadedPhotoId = null;
+				failedPhotoId = photoId;
+			}
+			return;
+		}
+
+		if (request === decodeRequest && photo.id === photoId) {
+			rememberDecodedPhoto(photo.source.originalUrl);
+			loadedPhotoId = photoId;
+		}
+	}
+
+	function handleImageError(photoId: number): void {
+		decodeRequest += 1;
+		if (photo.id === photoId) {
+			decodedPhotoUrls.delete(photo.source.originalUrl);
+			loadedPhotoId = null;
+			failedPhotoId = photoId;
+		}
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			event.preventDefault();
@@ -48,13 +144,6 @@
 			onNext();
 		}
 	}
-
-	let loadedPhotoId = $state<number | null>(null);
-
-	$effect(() => {
-		loadedPhotoId = null;
-		void photo.id;
-	});
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
@@ -89,7 +178,7 @@
 
 	<div class="lightbox__content">
 		<div class="media">
-			{#if loadedPhotoId !== photo.id}
+			{#if loadedPhotoId !== photo.id && failedPhotoId !== photo.id}
 				<div class="media-loader" aria-label="Loading photo">
 					<SkeletonCard width={4} height={3} />
 				</div>
@@ -97,13 +186,21 @@
 			<img
 				class:loaded={loadedPhotoId === photo.id}
 				src={photo.source.originalUrl}
-				srcset={`${photo.source.smallUrl} 320w, ${photo.source.mediumUrl} 640w, ${photo.source.largeUrl} 1024w, ${photo.source.originalUrl} 2048w`}
-				sizes="(max-width: 760px) calc(100vw - 2rem), calc(75vw - 4rem)"
+				srcset={imageSrcset(photo)}
+				sizes={lightboxImageSizes}
 				alt={photo.alt}
 				decoding="async"
-				onload={() => (loadedPhotoId = photo.id)}
-				onerror={() => (loadedPhotoId = photo.id)}
+				fetchpriority="high"
+				onload={(event) => {
+					if (event.currentTarget instanceof HTMLImageElement) {
+						void handleImageLoad(event.currentTarget, photo.id);
+					}
+				}}
+				onerror={() => handleImageError(photo.id)}
 			/>
+			{#if failedPhotoId === photo.id}
+				<p class="media-error" role="status">This photo could not be loaded.</p>
+			{/if}
 		</div>
 
 		<aside class="details">
@@ -160,6 +257,13 @@
 		z-index: 2;
 		display: grid;
 		place-items: stretch;
+	}
+	.media-error {
+		position: absolute;
+		z-index: 2;
+		margin: 1rem;
+		color: white;
+		text-align: center;
 	}
 	.media-loader :global(.skeleton-card) {
 		height: 100%;

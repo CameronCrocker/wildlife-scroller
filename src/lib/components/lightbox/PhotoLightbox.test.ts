@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import PhotoLightbox from './PhotoLightbox.svelte';
 import type { PhotoItem } from '#lib/types/photos';
 
@@ -37,6 +37,10 @@ function createPhoto(): PhotoItem {
 }
 
 describe('PhotoLightbox', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
 	it('renders photo details in an accessible dialog', () => {
 		render(PhotoLightbox, {
 			props: {
@@ -108,5 +112,168 @@ describe('PhotoLightbox', () => {
 
 		expect(container.querySelector('[aria-label="Loading photo"]')).toBeInTheDocument();
 		expect(container.querySelector('.media img')).not.toHaveClass('loaded');
+	});
+
+	it('preloads only the adjacent photos and releases those requests on unmount', () => {
+		const preloadedImages: Array<{
+			src: string;
+			srcset: string;
+			sizes: string;
+			decoding: string;
+			loading: string;
+			fetchPriority: string;
+			removeAttribute: (name: string) => void;
+		}> = [];
+		class MockImage {
+			src = '';
+			srcset = '';
+			sizes = '';
+			decoding = '';
+			loading = '';
+			fetchPriority = '';
+
+			constructor() {
+				preloadedImages.push(this);
+			}
+
+			removeAttribute(name: string) {
+				if (name === 'src') this.src = '';
+				if (name === 'srcset') this.srcset = '';
+			}
+		}
+		vi.stubGlobal('Image', MockImage);
+		const previousPhoto = { ...createPhoto(), id: 0 };
+		const nextPhoto = {
+			...createPhoto(),
+			id: 2,
+			source: {
+				...createPhoto().source,
+				originalUrl: 'https://example.com/next.jpg'
+			}
+		};
+		const { unmount } = render(PhotoLightbox, {
+			props: {
+				photo: createPhoto(),
+				previousPhoto,
+				nextPhoto,
+				onClose: vi.fn(),
+				onPrevious: vi.fn(),
+				onNext: vi.fn()
+			}
+		});
+
+		expect(preloadedImages).toHaveLength(2);
+		expect(preloadedImages.map((image) => image.src)).toEqual([
+			previousPhoto.source.originalUrl,
+			nextPhoto.source.originalUrl
+		]);
+		expect(preloadedImages[1].srcset).toContain('https://example.com/large.jpg 1024w');
+		expect(preloadedImages[1].sizes).toBe(
+			'(max-width: 760px) calc(100vw - 2rem), calc(75vw - 4rem)'
+		);
+		expect(preloadedImages[1]).toMatchObject({
+			decoding: 'async',
+			loading: 'eager',
+			fetchPriority: 'low'
+		});
+
+		unmount();
+		expect(preloadedImages.map((image) => image.src)).toEqual(['', '']);
+		expect(preloadedImages.map((image) => image.srcset)).toEqual(['', '']);
+	});
+
+	it('waits for image decoding before revealing it and reports decode failures', async () => {
+		let resolveDecode!: () => void;
+		const decode = vi.fn(
+			() =>
+				new Promise<void>((resolve) => {
+					resolveDecode = resolve;
+				})
+		);
+		const { container } = render(PhotoLightbox, {
+			props: {
+				photo: createPhoto(),
+				onClose: vi.fn(),
+				onPrevious: vi.fn(),
+				onNext: vi.fn()
+			}
+		});
+		const image = container.querySelector('.media img')!;
+		Object.defineProperty(image, 'decode', { value: decode });
+
+		await fireEvent.load(image);
+		expect(decode).toHaveBeenCalledOnce();
+		expect(container.querySelector('[aria-label="Loading photo"]')).toBeInTheDocument();
+		expect(image).not.toHaveClass('loaded');
+
+		resolveDecode();
+		await waitFor(() => {
+			expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeInTheDocument();
+			expect(image).toHaveClass('loaded');
+		});
+	});
+
+	it('keeps recently decoded photos from showing the loader when revisited', async () => {
+		const photo = createPhoto();
+		const nextPhoto = {
+			...createPhoto(),
+			id: 2,
+			title: 'Wildlife 2',
+			source: {
+				...createPhoto().source,
+				originalUrl: 'https://example.com/2/original.jpg'
+			}
+		};
+		const { container, rerender } = render(PhotoLightbox, {
+			props: {
+				photo,
+				onClose: vi.fn(),
+				onPrevious: vi.fn(),
+				onNext: vi.fn()
+			}
+		});
+		const image = container.querySelector('.media img')!;
+		Object.defineProperty(image, 'decode', { value: vi.fn().mockResolvedValue(undefined) });
+
+		await fireEvent.load(image);
+		await waitFor(() => expect(image).toHaveClass('loaded'));
+
+		await rerender({
+			photo: nextPhoto,
+			onClose: vi.fn(),
+			onPrevious: vi.fn(),
+			onNext: vi.fn()
+		});
+		expect(container.querySelector('[aria-label="Loading photo"]')).toBeInTheDocument();
+
+		await rerender({
+			photo,
+			onClose: vi.fn(),
+			onPrevious: vi.fn(),
+			onNext: vi.fn()
+		});
+		expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeInTheDocument();
+		expect(image).toHaveClass('loaded');
+	});
+
+	it('shows an accessible error when decoding the selected photo fails', async () => {
+		const { container } = render(PhotoLightbox, {
+			props: {
+				photo: createPhoto(),
+				onClose: vi.fn(),
+				onPrevious: vi.fn(),
+				onNext: vi.fn()
+			}
+		});
+		const image = container.querySelector('.media img')!;
+		Object.defineProperty(image, 'decode', {
+			value: () => Promise.reject(new Error('Invalid image data'))
+		});
+
+		await fireEvent.load(image);
+
+		expect(await screen.findByRole('status')).toHaveTextContent('This photo could not be loaded.');
+		expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeInTheDocument();
+		expect(image).not.toHaveClass('loaded');
 	});
 });

@@ -31,6 +31,12 @@
 
 	const activePhotoIndex = $derived(controller.activePhotoIndex);
 	const activePhoto = $derived(controller.activePhoto);
+	const previousPhoto = $derived(activePhotoIndex > 0 ? feed.items[activePhotoIndex - 1] : null);
+	const nextPhoto = $derived(
+		activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1
+			? feed.items[activePhotoIndex + 1]
+			: null
+	);
 </script>
 
 <main>
@@ -82,6 +88,8 @@
 	{#if activePhoto}
 		<PhotoLightbox
 			photo={activePhoto}
+			{previousPhoto}
+			{nextPhoto}
 			hasPrevious={activePhotoIndex > 0}
 			hasNext={activePhotoIndex >= 0 && activePhotoIndex < feed.items.length - 1}
 			onClose={controller.closePhoto}
