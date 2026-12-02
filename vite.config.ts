@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
 
@@ -11,8 +11,11 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// Adapter-auto only supports some environments, so configure a production adapter separately if required.
-			adapter: adapter()
+			adapter: adapter({
+				platformProxy: {
+					configPath: 'wrangler.jsonc'
+				}
+			})
 		})
 	],
 	resolve: {

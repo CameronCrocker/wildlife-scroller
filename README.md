@@ -51,6 +51,25 @@ To create a production version of your app:
 npm run build
 ```
 
-You can preview the production build with `npm run preview`.
+You can preview the production build in the Cloudflare Workers runtime with:
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+```sh
+npm run preview
+```
+
+## Deploying to Cloudflare Workers
+
+The project uses SvelteKit's Cloudflare adapter and the settings in `wrangler.jsonc`.
+To deploy manually, build and then deploy the Worker:
+
+```sh
+npm run build
+npm run deploy
+```
+
+For automatic deployments, connect this GitHub repository from **Workers & Pages** in
+the Cloudflare dashboard. Set the build command to `npm run build`, the deploy command
+to `npm run deploy`, use `wildlife-scroller` as the Worker name to match `wrangler.jsonc`,
+and select the production branch. Cloudflare will deploy pushes to that branch and
+create previews for other branches. A custom domain is optional; the Worker can be
+reached through its `workers.dev` address.
