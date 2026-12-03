@@ -73,3 +73,7 @@ to `npm run deploy`, use `wildlife-scroller` as the Worker name to match `wrangl
 and select the production branch. Cloudflare will deploy pushes to that branch and
 create previews for other branches. A custom domain is optional; the Worker can be
 reached through its `workers.dev` address.
+
+## Media credits
+
+- “Free crumpled paper texture for layers” by D Sharon Pruitt, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Free_crumpled_paper_texture_for_layers_(2978651767).jpg), licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Adapted with a warm colour overlay for the page background.

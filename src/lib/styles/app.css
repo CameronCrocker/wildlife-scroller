@@ -30,10 +30,14 @@
 		margin: 0;
 		background-color: var(--color-paper);
 		background-image:
-			radial-gradient(ellipse at 18% 14%, rgb(255 255 255 / 52%), transparent 38%),
-			radial-gradient(ellipse at 82% 72%, rgb(146 126 86 / 7%), transparent 42%),
-			linear-gradient(132deg, transparent 42%, rgb(98 78 46 / 2.5%) 49%, transparent 55%),
-			repeating-linear-gradient(0deg, rgb(91 74 43 / 1.8%) 0 1px, transparent 1px 4px);
+			linear-gradient(
+				color-mix(in srgb, var(--color-paper-surface) 55%, transparent),
+				color-mix(in srgb, var(--color-paper-surface) 55%, transparent)
+			),
+			url('/images/crumpled-paper.jpg');
+		background-position: center;
+		background-repeat: no-repeat;
+		background-size: cover;
 		background-attachment: fixed;
 		color: var(--color-ink);
 		font-family: var(--font-body);
