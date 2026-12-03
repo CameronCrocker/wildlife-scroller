@@ -76,4 +76,4 @@ reached through its `workers.dev` address.
 
 ## Media credits
 
-- “Free crumpled paper texture for layers” by D Sharon Pruitt, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Free_crumpled_paper_texture_for_layers_(2978651767).jpg), licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Adapted with a warm colour overlay for the page background.
+- “Crumpled olive green paper” by Photos Public Domain, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Crumpled_olive_green_paper.jpg), released into the public domain.

@@ -30,10 +30,7 @@
 		margin: 0;
 		background-color: var(--color-paper);
 		background-image:
-			linear-gradient(
-				color-mix(in srgb, var(--color-paper-surface) 55%, transparent),
-				color-mix(in srgb, var(--color-paper-surface) 55%, transparent)
-			),
+			linear-gradient(rgb(243 239 228 / 85%), rgb(243 239 228 / 15%)),
 			url('/images/crumpled-paper.jpg');
 		background-position: center;
 		background-repeat: no-repeat;
