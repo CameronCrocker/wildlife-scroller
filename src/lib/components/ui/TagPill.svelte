@@ -26,15 +26,15 @@
 	}
 
 	.tag--sage {
-		background: rgb(24 65 48 / 0.86);
-		color: #eaf7ef;
+		background: var(--color-forest-glass);
+		color: var(--color-on-photo);
 	}
 	.tag--blue {
-		background: rgb(41 76 96 / 0.86);
-		color: #edf7fc;
+		background: var(--color-river-glass);
+		color: var(--color-on-photo);
 	}
 	.tag--amber {
-		background: rgb(109 78 30 / 0.86);
-		color: #fff7df;
+		background: var(--color-ochre-glass);
+		color: var(--color-on-ochre);
 	}
 </style>

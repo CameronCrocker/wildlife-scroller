@@ -29,7 +29,7 @@
 <article class="photo-card">
 	<button
 		type="button"
-		class="photo-card__button"
+		class="photo-card__button relative block w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-ink p-0 shadow-[0_18px_45px_rgb(10_21_13_/_0.12)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_55px_rgb(10_21_13_/_0.18)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
 		onclick={openPhoto}
 		aria-label={`View ${photo.alt}`}
 	>
@@ -63,32 +63,6 @@
 		min-width: 0;
 	}
 
-	.photo-card__button {
-		position: relative;
-		display: block;
-		width: 100%;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		border-radius: 1.25rem;
-		overflow: hidden;
-		background: #172019;
-		cursor: pointer;
-		box-shadow: 0 18px 45px rgb(10 21 13 / 0.12);
-		transition:
-			transform 180ms ease,
-			box-shadow 180ms ease;
-	}
-
-	.photo-card__button:hover {
-		transform: translateY(-3px);
-		box-shadow: 0 22px 55px rgb(10 21 13 / 0.18);
-	}
-
-	.photo-card__button:focus-visible {
-		outline: 3px solid #e6b85c;
-		outline-offset: 4px;
-	}
 	img {
 		width: 100%;
 		height: 100%;
@@ -110,11 +84,5 @@
 
 	.card-skeleton :global(.skeleton-card) {
 		height: 100%;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.photo-card__button {
-			transition: none;
-		}
 	}
 </style>

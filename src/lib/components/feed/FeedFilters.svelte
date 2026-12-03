@@ -23,67 +23,35 @@
 	}
 </script>
 
-<form class="filters" onsubmit={submit} role="search">
-	<label>
-		<span>Search wildlife</span>
-		<input type="search" bind:value={draftQuery} placeholder="Fox, heron, frog…" />
+<form
+	class="mb-8 grid grid-cols-1 items-end gap-3 min-[701px]:grid-cols-[minmax(12rem,1fr)_minmax(10rem,0.45fr)_auto]"
+	onsubmit={submit}
+	role="search"
+>
+	<label class="grid gap-1.5">
+		<span class="text-xs font-extrabold text-ink">Search wildlife</span>
+		<input
+			class="min-h-11 w-full rounded-xl border border-border bg-paper-surface px-3 py-2.5 text-ink shadow-sm transition-colors placeholder:text-muted/80 focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
+			type="search"
+			bind:value={draftQuery}
+			placeholder="Fox, heron, frog…"
+		/>
 	</label>
-	<label>
-		<span>Observation grade</span>
-		<select bind:value={draftQuality}>
+	<label class="grid gap-1.5">
+		<span class="text-xs font-extrabold text-ink">Observation grade</span>
+		<select
+			class="min-h-11 w-full rounded-xl border border-border bg-paper-surface px-3 py-2.5 text-ink shadow-sm transition-colors focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
+			bind:value={draftQuality}
+		>
 			<option value="research">Research grade</option>
 			<option value="needs_id">Needs identification</option>
 			<option value="casual">Casual</option>
 		</select>
 	</label>
-	<button type="submit">Apply filters</button>
+	<button
+		class="min-h-11 cursor-pointer rounded-xl border-0 bg-forest px-4 py-2.5 font-extrabold text-white transition-colors hover:bg-forest/90 focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
+		type="submit"
+	>
+		Apply filters
+	</button>
 </form>
-
-<style>
-	.filters {
-		display: grid;
-		grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 0.45fr) auto;
-		gap: 0.75rem;
-		align-items: end;
-		margin-bottom: 2rem;
-	}
-	label {
-		display: grid;
-		gap: 0.4rem;
-	}
-	label span {
-		font-size: 0.78rem;
-		font-weight: 800;
-	}
-	input,
-	select {
-		width: 100%;
-		min-height: 2.75rem;
-		border: 1px solid #bbc1b3;
-		border-radius: 0.75rem;
-		background: #fffdf7;
-		padding: 0.65rem 0.75rem;
-		color: #172019;
-	}
-	button {
-		min-height: 2.75rem;
-		border: 0;
-		border-radius: 0.75rem;
-		padding: 0.65rem 1rem;
-		background: #1d4a31;
-		color: white;
-		font-weight: 800;
-		cursor: pointer;
-	}
-	input:focus-visible,
-	select:focus-visible,
-	button:focus-visible {
-		outline: 3px solid #e6b85c;
-		outline-offset: 3px;
-	}
-	@media (max-width: 700px) {
-		.filters {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>

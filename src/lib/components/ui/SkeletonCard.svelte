@@ -21,7 +21,7 @@
 		border-radius: 1.25rem;
 		background:
 			linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.08) 50%, transparent 70%),
-			#172019;
+			var(--color-ink);
 		background-size: 200% 100%;
 		animation: shimmer 1.8s linear infinite;
 	}

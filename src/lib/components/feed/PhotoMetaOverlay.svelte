@@ -45,7 +45,7 @@
 		gap: 0.4rem;
 	}
 	.copy {
-		color: white;
+		color: var(--color-on-photo);
 		text-shadow: 0 1px 18px rgb(0 0 0 / 0.55);
 	}
 	.copy h2 {

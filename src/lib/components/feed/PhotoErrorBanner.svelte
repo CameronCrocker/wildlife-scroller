@@ -45,11 +45,11 @@
 		align-items: center;
 		gap: 0.75rem;
 		margin: -1rem 0 1.5rem;
-		border: 1px solid #d9a69c;
+		border: 1px solid color-mix(in srgb, var(--color-clay) 35%, var(--color-clay-soft));
 		border-radius: 0.9rem;
 		padding: 0.9rem 1rem;
-		background: #fff2ed;
-		color: #732f24;
+		background: var(--color-clay-soft);
+		color: var(--color-clay);
 		font-weight: 700;
 	}
 	.photo-error-icon {
@@ -71,10 +71,10 @@
 		cursor: pointer;
 	}
 	.dismiss-button:hover {
-		background: rgb(115 47 36 / 10%);
+		background: color-mix(in srgb, var(--color-clay) 10%, transparent);
 	}
 	.dismiss-button:focus-visible {
-		outline: 3px solid #732f24;
+		outline: 3px solid var(--color-ochre);
 		outline-offset: 2px;
 	}
 	.dismiss-button svg {

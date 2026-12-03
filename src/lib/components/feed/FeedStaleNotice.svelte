@@ -15,7 +15,7 @@
 <style>
 	.stale-status {
 		margin: -1rem 0 1.5rem;
-		color: #596153;
+		color: var(--color-muted);
 		font-size: 0.9rem;
 	}
 </style>

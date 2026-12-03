@@ -286,7 +286,7 @@
 		max-height: calc(100vh - 7rem);
 		overflow: hidden;
 		border-radius: 1.25rem;
-		background: #f4f1e8;
+		background: var(--color-paper);
 		box-shadow: 0 30px 90px rgb(0 0 0 / 0.35);
 	}
 	.media {
@@ -294,7 +294,7 @@
 		min-height: 24rem;
 		display: grid;
 		place-items: center;
-		background: #111811;
+		background: var(--color-ink);
 	}
 	.media-loader {
 		position: absolute;
@@ -316,11 +316,11 @@
 		align-items: center;
 		gap: 0.75rem;
 		max-width: min(100%, 25rem);
-		border: 1px solid rgb(23 32 25 / 0.18);
+		border: 1px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
 		border-radius: 1rem;
 		padding: 0.9rem 1.1rem;
-		background: #f4f1e8;
-		color: #172019;
+		background: var(--color-paper);
+		color: var(--color-ink);
 		font: inherit;
 		font-weight: 700;
 		line-height: 1.45;
@@ -333,10 +333,10 @@
 	}
 	.media-retry:hover:not([aria-disabled='true']) {
 		transform: translateY(-1px);
-		background: #fff;
+		background: var(--color-paper-surface);
 	}
 	.media-retry:focus-visible {
-		outline: 3px solid #e6b85c;
+		outline: 3px solid var(--color-ochre);
 		outline-offset: 3px;
 	}
 	.media-retry[aria-disabled='true'] {
@@ -347,7 +347,7 @@
 		flex: none;
 		width: 1.3rem;
 		height: 1.3rem;
-		color: #1d4a31;
+		color: var(--color-forest);
 	}
 	.media-retry svg.spinning {
 		animation: spin 900ms linear infinite;
@@ -376,7 +376,7 @@
 	.details {
 		overflow-y: auto;
 		padding: clamp(1.25rem, 3vw, 2rem);
-		color: #172019;
+		color: var(--color-ink);
 	}
 	.details h2 {
 		margin: 0.25rem 0 0.5rem;
@@ -387,14 +387,14 @@
 		line-height: 1.55;
 	}
 	.taxon {
-		color: #58705e;
+		color: var(--color-sage);
 		font-size: 0.75rem;
 		font-weight: 800;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
 	}
 	.species {
-		color: #596153;
+		color: var(--color-muted);
 	}
 	.licence {
 		font-size: 0.82rem;
@@ -402,7 +402,7 @@
 	.details a {
 		display: inline-block;
 		margin-top: 0.5rem;
-		color: #1d4a31;
+		color: var(--color-forest);
 		font-weight: 800;
 	}
 	.close,
@@ -416,7 +416,7 @@
 		border: 1px solid rgb(255 255 255 / 0.25);
 		border-radius: 999px;
 		background: rgb(20 31 22 / 0.78);
-		color: white;
+		color: var(--color-on-photo);
 		font-size: 1.35rem;
 		cursor: pointer;
 		backdrop-filter: blur(12px);
@@ -438,7 +438,7 @@
 	.close:focus-visible,
 	.direction:focus-visible,
 	a:focus-visible {
-		outline: 3px solid #e6b85c;
+		outline: 3px solid var(--color-ochre);
 		outline-offset: 3px;
 	}
 	@media (max-width: 760px) {

@@ -39,11 +39,15 @@
 	);
 </script>
 
-<main>
-	<header>
-		<p class="eyebrow">Field journal</p>
-		<h1>Wildlife Scroller</h1>
-		<p class="intro">Small moments from the wild, collected in an endless visual journal.</p>
+<main class="mx-auto min-h-screen max-w-[94rem] p-[clamp(1.25rem,4vw,3.5rem)]">
+	<header class="mb-8 max-w-[44rem]">
+		<p class="mb-2.5 text-xs font-extrabold tracking-[0.14em] text-sage uppercase">Field journal</p>
+		<h1 class="m-0 font-display text-[clamp(2.8rem,8vw,6.5rem)] leading-[0.9] tracking-[-0.06em]">
+			Wildlife Scroller
+		</h1>
+		<p class="mt-5 max-w-[34rem] text-[clamp(1rem,2vw,1.2rem)] leading-relaxed text-muted">
+			Small moments from the wild, collected in an endless visual journal.
+		</p>
 	</header>
 
 	<FeedFilters {query} {qualityGrade} onApply={controller.applyFilters} />
@@ -76,7 +80,7 @@
 
 	{#if feed.hasMore}
 		<button
-			class="load-more"
+			class="mx-auto my-8 block min-h-11 cursor-pointer rounded-full border-0 bg-forest px-5 py-3 font-extrabold text-white transition-colors hover:bg-forest/90 focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 disabled:cursor-wait disabled:opacity-65"
 			type="button"
 			disabled={feed.status === 'loading' || (feed.status === 'error' && !feed.error?.retryable)}
 			onclick={() => feed.loadMore()}
@@ -98,67 +102,3 @@
 		/>
 	{/if}
 </main>
-
-<style>
-	:global(*) {
-		box-sizing: border-box;
-	}
-	:global(body) {
-		margin: 0;
-		background: #f1efe7;
-		color: #172019;
-		font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-	}
-	main {
-		min-height: 100vh;
-		max-width: 94rem;
-		margin: 0 auto;
-		padding: clamp(1.25rem, 4vw, 3.5rem);
-	}
-	header {
-		max-width: 44rem;
-		margin-bottom: 2rem;
-	}
-	.eyebrow {
-		margin: 0 0 0.6rem;
-		color: #6d755e;
-		font-size: 0.75rem;
-		font-weight: 800;
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-	}
-	h1 {
-		margin: 0;
-		font-family: Georgia, 'Times New Roman', serif;
-		font-size: clamp(2.8rem, 8vw, 6.5rem);
-		line-height: 0.9;
-		letter-spacing: -0.06em;
-	}
-	.intro {
-		max-width: 34rem;
-		margin: 1.25rem 0 0;
-		color: #596153;
-		font-size: clamp(1rem, 2vw, 1.2rem);
-		line-height: 1.6;
-	}
-	.load-more {
-		display: block;
-		min-height: 2.75rem;
-		margin: 2rem auto;
-		border: 0;
-		border-radius: 999px;
-		padding: 0.75rem 1.25rem;
-		background: #1d4a31;
-		color: white;
-		font-weight: 800;
-		cursor: pointer;
-	}
-	.load-more:disabled {
-		opacity: 0.65;
-		cursor: wait;
-	}
-	.load-more:focus-visible {
-		outline: 3px solid #e6b85c;
-		outline-offset: 3px;
-	}
-</style>
