@@ -60,16 +60,28 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
+function createSetHeadersMock() {
+	return vi.fn<Parameters<typeof load>[0]['setHeaders']>();
+}
+
+function createLoadEvent(url: string, setHeaders = createSetHeadersMock()) {
+	return { url: new URL(url), setHeaders } as unknown as Parameters<typeof load>[0];
+}
+
 describe('home page load', () => {
 	it('loads a linked photo by ID when it is outside the first feed page', async () => {
 		const linkedPhoto = createPhoto(999);
 		fetchPhotoById.mockResolvedValue(linkedPhoto);
+		const setHeaders = createSetHeadersMock();
 
-		const data = await load({
-			url: new URL('https://wildlife.example/?q=fox&photo=999')
-		} as Parameters<typeof load>[0]);
+		const data = await load(
+			createLoadEvent('https://wildlife.example/?q=fox&photo=999', setHeaders)
+		);
 		if (!data) throw new Error('Expected the page loader to return data.');
 
+		expect(setHeaders).toHaveBeenCalledWith({
+			'Cache-Control': 'public, max-age=120, s-maxage=120, stale-while-revalidate=600'
+		});
 		expect(fetchPhotoById).toHaveBeenCalledWith(999, expect.any(AbortSignal));
 		expect(data.selectedPhotoId).toBe(999);
 		expect(data.initialPhoto).toEqual(linkedPhoto);
@@ -79,9 +91,7 @@ describe('home page load', () => {
 	it('does not request the linked photo separately when it is already on page one', async () => {
 		fetchPhotos.mockResolvedValue(createResponse([createPhoto(999)]));
 
-		const data = await load({
-			url: new URL('https://wildlife.example/?photo=999')
-		} as Parameters<typeof load>[0]);
+		const data = await load(createLoadEvent('https://wildlife.example/?photo=999'));
 		if (!data) throw new Error('Expected the page loader to return data.');
 
 		expect(fetchPhotoById).not.toHaveBeenCalled();
@@ -90,9 +100,7 @@ describe('home page load', () => {
 	});
 
 	it('ignores malformed photo IDs', async () => {
-		const data = await load({
-			url: new URL('https://wildlife.example/?photo=0')
-		} as Parameters<typeof load>[0]);
+		const data = await load(createLoadEvent('https://wildlife.example/?photo=0'));
 		if (!data) throw new Error('Expected the page loader to return data.');
 
 		expect(fetchPhotoById).not.toHaveBeenCalled();
@@ -103,9 +111,7 @@ describe('home page load', () => {
 		fetchPhotoById.mockRejectedValue(new Error('Upstream unavailable'));
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 
-		const data = await load({
-			url: new URL('https://wildlife.example/?photo=999')
-		} as Parameters<typeof load>[0]);
+		const data = await load(createLoadEvent('https://wildlife.example/?photo=999'));
 		if (!data) throw new Error('Expected the page loader to return data.');
 
 		expect(data.initial.items.map((photo: PhotoItem) => photo.id)).toEqual([1]);
@@ -125,10 +131,9 @@ describe('home page load', () => {
 			)
 		);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const setHeaders = createSetHeadersMock();
 
-		const data = await load({
-			url: new URL('https://wildlife.example/')
-		} as Parameters<typeof load>[0]);
+		const data = await load(createLoadEvent('https://wildlife.example/', setHeaders));
 		if (!data) throw new Error('Expected the page loader to return data.');
 
 		expect(data.initialError).toEqual({
@@ -136,5 +141,6 @@ describe('home page load', () => {
 			message: 'iNaturalist is receiving too many requests.',
 			retryable: true
 		});
+		expect(setHeaders).toHaveBeenCalledWith({ 'Cache-Control': 'no-store' });
 	});
 });

@@ -25,6 +25,26 @@ describe('GET /api/photos', () => {
 		});
 	});
 
+	it('marks successful feed responses as cacheable', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue(
+				new Response(JSON.stringify({ total_results: 0, page: 1, per_page: 30, results: [] }), {
+					headers: { 'Content-Type': 'application/json' }
+				})
+			)
+		);
+
+		const response = await GET({
+			url: new URL('https://wildlife.example/api/photos')
+		} as Parameters<typeof GET>[0]);
+
+		expect(response.status).toBe(200);
+		expect(response.headers.get('Cache-Control')).toBe(
+			'public, s-maxage=120, stale-while-revalidate=600'
+		);
+	});
+
 	it('returns an unavailable error for upstream server failures', async () => {
 		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
 

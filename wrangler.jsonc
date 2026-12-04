@@ -3,6 +3,9 @@
 	"name": "wildlife-scroller",
 	"compatibility_date": "2026-12-02",
 	"compatibility_flags": ["nodejs_compat"],
+	"cache": {
+		"enabled": true
+	},
 	"workers_dev": true,
 	"assets": {
 		"directory": ".svelte-kit/cloudflare",

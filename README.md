@@ -74,6 +74,9 @@ and select the production branch. Cloudflare will deploy pushes to that branch a
 create previews for other branches. A custom domain is optional; the Worker can be
 reached through its `workers.dev` address.
 
+Successful feed pages and API responses are edge-cached for two minutes, with a
+stale-while-revalidate window of ten minutes. Failed upstream requests are not cached.
+
 ## Media credits
 
 - “Crumpled olive green paper” by Photos Public Domain, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Crumpled_olive_green_paper.jpg), released into the public domain.

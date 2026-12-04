@@ -26,7 +26,7 @@ function parsePhotoId(value: string | null): number | null {
 	return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, setHeaders }) => {
 	const q = url.searchParams.get('q')?.trim() || undefined;
 	const rawQualityGrade = url.searchParams.get('qualityGrade');
 	const qualityGrade =
@@ -75,6 +75,12 @@ export const load: PageServerLoad = async ({ url }) => {
 			clearTimeout(photoTimeout);
 		}
 	}
+
+	setHeaders({
+		'Cache-Control': initialError
+			? 'no-store'
+			: 'public, max-age=120, s-maxage=120, stale-while-revalidate=600'
+	});
 
 	return { initial, filters, initialError, initialPhoto, initialPhotoError, selectedPhotoId };
 };

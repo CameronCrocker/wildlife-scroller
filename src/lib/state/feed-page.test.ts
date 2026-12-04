@@ -67,6 +67,28 @@ afterEach(() => {
 });
 
 describe('FeedPageController', () => {
+	it('does not cache the failed initial fallback and fetches again on retry', async () => {
+		const fetchPage = vi.fn<PhotoPageFetcher>().mockResolvedValue(createResponse([createPhoto(5)]));
+		const controller = new FeedPageController({
+			initial: createResponse([]),
+			filters: { qualityGrade: 'research' },
+			initialError: {
+				code: 'UPSTREAM_RATE_LIMITED',
+				message: 'iNaturalist is receiving too many requests.',
+				retryable: true
+			},
+			fetchPage
+		});
+
+		expect(controller.feed.status).toBe('error');
+		await controller.feed.retry();
+
+		expect(fetchPage).toHaveBeenCalledOnce();
+		expect(controller.feed.items.map((photo) => photo.id)).toEqual([5]);
+		// If the failed placeholder were cached, retry would return an empty page without fetching.
+		expect(controller.feed.status).toBe('success');
+	});
+
 	it('applies filters to the feed and URL while preserving unrelated parameters', async () => {
 		window.history.replaceState({}, '', '/?photo=3&sort=recent');
 		const fetchPage = vi.fn<PhotoPageFetcher>().mockResolvedValue(createResponse([createPhoto(4)]));

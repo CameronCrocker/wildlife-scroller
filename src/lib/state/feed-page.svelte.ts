@@ -27,13 +27,14 @@ export class FeedPageController {
 			filters: options.filters,
 			fetchPage: options.fetchPage
 		});
-		this.feed.hydrate(options.initial);
 		this.selectedPhotoId = options.initialSelectedPhotoId ?? null;
 		this.initialPhoto = options.initialPhoto ?? null;
 
 		if (options.initialError) {
 			this.feed.status = 'error';
 			this.feed.error = options.initialError;
+		} else {
+			this.feed.hydrate(options.initial);
 		}
 	}
 
