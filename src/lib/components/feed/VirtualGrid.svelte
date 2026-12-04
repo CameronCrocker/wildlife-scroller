@@ -1,53 +1,55 @@
 <script lang="ts">
-	import { fromStore } from 'svelte/store';
-	import { untrack } from 'svelte';
-	import { createWindowVirtualizer } from '@tanstack/svelte-virtual';
-	import PhotoCard from './PhotoCard.svelte';
-	import SkeletonCard from '#lib/components/ui/SkeletonCard.svelte';
+	import VirtualGridWindow from './VirtualGridWindow.svelte';
 	import type { PhotoItem } from '#lib/types/photos';
-	import { calculateGridLayout, type VirtualGridLayout } from './virtualGridLayout';
+	import type { FeedViewMode } from '#lib/types/feed';
+	import {
+		applyExpandedPhoto,
+		calculateGridLayout,
+		type VirtualGridLayout
+	} from './virtualGridLayout';
 
 	interface Props {
 		items: PhotoItem[];
+		viewMode: FeedViewMode;
 		loadingCount?: number;
 		onOpen?: (photo: PhotoItem) => void;
 	}
 
-	let { items, loadingCount = 0, onOpen }: Props = $props();
+	let { items, viewMode, loadingCount = 0, onOpen }: Props = $props();
 	let container: HTMLDivElement;
-	let layout = $state.raw<VirtualGridLayout & { gap: number; scrollMargin: number }>({
+	let expandedPhotoId = $state<number | null>(null);
+	let supportsHoverExpansion = $state(false);
+	let baseLayout = $state.raw<VirtualGridLayout & { gap: number; scrollMargin: number }>({
 		columns: 3,
 		rows: [],
 		gap: 0,
 		scrollMargin: 0
 	});
-
-	const virtualizerStore = createWindowVirtualizer<HTMLDivElement>({
-		count: 0,
-		estimateSize: (index) => layout.rows[index]?.height ?? 420,
-		getItemKey: (index) => layout.rows[index]?.items[0]?.id ?? index,
-		overscan: 3
+	const layout = $derived.by(() => {
+		const activePhotoId = supportsHoverExpansion && viewMode === 'compact' ? expandedPhotoId : null;
+		return {
+			...applyExpandedPhoto(baseLayout, activePhotoId),
+			gap: baseLayout.gap,
+			scrollMargin: baseLayout.scrollMargin
+		};
 	});
-	const virtualizer = fromStore(virtualizerStore);
-	const virtualRows = $derived(virtualizer.current.getVirtualItems());
-	const totalHeight = $derived(virtualizer.current.getTotalSize());
-	const skeletonItems = $derived(Array.from({ length: loadingCount }, (_, index) => index));
 
-	$effect(() => {
-		const currentLayout = layout;
-		untrack(() => {
-			const instance = virtualizer.current;
-			instance.setOptions({
-				count: currentLayout.rows.length,
-				gap: currentLayout.gap,
-				scrollMargin: currentLayout.scrollMargin
-			});
-			instance.measure();
-		});
-	});
+	function handleExpandedPhotoChange(photoId: number | null, sourcePhotoId?: number) {
+		if (photoId === null) {
+			if (sourcePhotoId === undefined || expandedPhotoId === sourcePhotoId) {
+				expandedPhotoId = null;
+			}
+			return;
+		}
+
+		if (supportsHoverExpansion && viewMode === 'compact') {
+			expandedPhotoId = photoId;
+		}
+	}
 
 	$effect(() => {
 		const currentItems = items;
+		const currentViewMode = viewMode;
 		if (!container) return;
 
 		function measureRows() {
@@ -56,18 +58,31 @@
 			if (width === 0 || !grid) return;
 
 			const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
+			const expansionMedia = window.matchMedia?.('(hover: hover) and (pointer: fine)');
+			const supportsExpansion =
+				currentViewMode === 'compact' && width >= 700 && (expansionMedia?.matches ?? false);
+			supportsHoverExpansion = supportsExpansion;
+			if (!supportsExpansion && expandedPhotoId !== null) {
+				expandedPhotoId = null;
+			}
 			const scrollMargin = container.getBoundingClientRect().top + window.scrollY;
-			layout = { ...calculateGridLayout(currentItems, width, gap), gap, scrollMargin };
+			baseLayout = {
+				...calculateGridLayout(currentItems, width, gap, currentViewMode, null, supportsExpansion),
+				gap,
+				scrollMargin
+			};
 		}
 
 		function updateScrollMargin() {
 			const scrollMargin = container.getBoundingClientRect().top + window.scrollY;
-			if (Math.abs(scrollMargin - layout.scrollMargin) > 0.5) {
-				layout = { ...layout, scrollMargin };
+			if (Math.abs(scrollMargin - baseLayout.scrollMargin) > 0.5) {
+				baseLayout = { ...baseLayout, scrollMargin };
 			}
 		}
 
 		const resizeObserver = new ResizeObserver(measureRows);
+		const expansionMedia = window.matchMedia?.('(hover: hover) and (pointer: fine)');
+		expansionMedia?.addEventListener('change', measureRows);
 		resizeObserver.observe(container);
 		window.addEventListener('resize', measureRows);
 		window.addEventListener('scroll', updateScrollMargin, { passive: true });
@@ -75,48 +90,22 @@
 
 		return () => {
 			resizeObserver.disconnect();
+			expansionMedia?.removeEventListener('change', measureRows);
 			window.removeEventListener('resize', measureRows);
 			window.removeEventListener('scroll', updateScrollMargin);
 		};
 	});
 </script>
 
-<div class="virtual-grid" bind:this={container}>
-	{#if loadingCount > 0}
-		<div
-			class="grid skeleton-grid"
-			style:--columns={layout.columns}
-			aria-label="Loading wildlife observations"
-			aria-busy="true"
-		>
-			{#each skeletonItems as skeleton (skeleton)}
-				<SkeletonCard width={4} height={3} />
-			{/each}
-		</div>
-	{:else}
-		<div
-			class="grid virtual-grid__content"
-			style:--columns={layout.columns}
-			style:height={`${totalHeight}px`}
-			aria-label="Wildlife photo feed"
-		>
-			{#each virtualRows as virtualRow (virtualRow.key)}
-				{@const row = layout.rows[virtualRow.index]}
-				{#if row}
-					<div
-						class="virtual-grid__row"
-						style:--columns={layout.columns}
-						style:height={`${virtualRow.size}px`}
-						style:transform={`translateY(${virtualRow.start - layout.scrollMargin}px)`}
-					>
-						{#each row.items as photo, index (`${photo.id}-${photo.uuid}-${photo.photoId}`)}
-							<PhotoCard {photo} eager={virtualRow.index === 0 && index < 3} {onOpen} />
-						{/each}
-					</div>
-				{/if}
-			{/each}
-		</div>
-	{/if}
+<div class="virtual-grid" class:compact-view={viewMode === 'compact'} bind:this={container}>
+	<VirtualGridWindow
+		{items}
+		{viewMode}
+		{layout}
+		{loadingCount}
+		{onOpen}
+		onExpandedPhotoChange={handleExpandedPhotoChange}
+	/>
 </div>
 
 <style>
@@ -125,35 +114,7 @@
 		width: 100%;
 		container-type: inline-size;
 	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		gap: var(--grid-gap);
-		align-items: start;
-	}
-	.virtual-grid__content {
-		position: relative;
-	}
-	.virtual-grid__row {
-		position: absolute;
-		top: 0;
-		left: 0;
-		display: grid;
-		width: 100%;
-		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		column-gap: var(--grid-gap);
-		align-items: start;
-	}
-	@container (max-width: 699px) {
-		.grid,
-		.virtual-grid__row {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	@container (min-width: 700px) and (max-width: 1049px) {
-		.grid,
-		.virtual-grid__row {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.virtual-grid.compact-view {
+		--grid-gap: 0;
 	}
 </style>

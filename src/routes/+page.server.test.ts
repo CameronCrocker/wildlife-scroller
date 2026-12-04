@@ -69,6 +69,16 @@ function createLoadEvent(url: string, setHeaders = createSetHeadersMock()) {
 }
 
 describe('home page load', () => {
+	it('loads compact view from the URL and defaults to normal otherwise', async () => {
+		const compactData = await load(createLoadEvent('https://wildlife.example/?view=compact'));
+		if (!compactData) throw new Error('Expected the page loader to return data.');
+		expect(compactData.viewMode).toBe('compact');
+
+		const normalData = await load(createLoadEvent('https://wildlife.example/'));
+		if (!normalData) throw new Error('Expected the page loader to return data.');
+		expect(normalData.viewMode).toBe('normal');
+	});
+
 	it('loads a linked photo by ID when it is outside the first feed page', async () => {
 		const linkedPhoto = createPhoto(999);
 		fetchPhotoById.mockResolvedValue(linkedPhoto);

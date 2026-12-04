@@ -12,10 +12,11 @@
 	interface Props {
 		photo: PhotoItem;
 		eager?: boolean;
+		compact?: boolean;
 		onOpen?: (photo: PhotoItem) => void;
 	}
 
-	let { photo, eager = false, onOpen }: Props = $props();
+	let { photo, eager = false, compact = false, onOpen }: Props = $props();
 
 	let loaded = $state(false);
 
@@ -26,7 +27,7 @@
 	}
 </script>
 
-<article class="photo-card">
+<article class="photo-card" class:photo-card--compact={compact}>
 	<button
 		type="button"
 		class="photo-card__button relative block w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-ink p-0 shadow-[0_18px_45px_rgb(10_21_13_/_0.12)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_55px_rgb(10_21_13_/_0.18)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
@@ -43,7 +44,9 @@
 				class:loaded
 				src={photo.source.largeUrl}
 				srcset={`${photo.source.smallUrl} 320w, ${photo.source.mediumUrl} 640w, ${photo.source.largeUrl} 1024w`}
-				sizes="(max-width: 640px) calc(100vw - 2rem), (max-width: 1100px) calc(50vw - 2rem), 340px"
+				sizes={compact
+					? '(max-width: 699px) 50vw, (max-width: 1049px) 40vw, 30vw'
+					: '(max-width: 640px) calc(100vw - 2rem), (max-width: 1100px) calc(50vw - 2rem), 340px'}
 				alt={photo.alt}
 				width={dimensions.width}
 				height={dimensions.height}
@@ -53,7 +56,9 @@
 				onload={() => (loaded = true)}
 				onerror={() => (loaded = true)}
 			/>
-			<PhotoMetaOverlay {photo} />
+			{#if !compact}
+				<PhotoMetaOverlay {photo} />
+			{/if}
 		</AspectRatioBox>
 	</button>
 </article>
@@ -84,5 +89,11 @@
 
 	.card-skeleton :global(.skeleton-card) {
 		height: 100%;
+	}
+
+	.photo-card--compact :global(.photo-card__button) {
+		border-radius: 0;
+		box-shadow: none;
+		transform: none;
 	}
 </style>

@@ -16,6 +16,7 @@
 	const controller = new FeedPageController({
 		initial: initialData.initial,
 		filters: initialData.filters,
+		initialViewMode: initialData.viewMode,
 		initialPhoto: initialData.initialPhoto,
 		initialSelectedPhotoId: initialData.selectedPhotoId,
 		initialError: initialData.initialError
@@ -23,6 +24,7 @@
 	const feed = controller.feed;
 	const query = $derived(controller.filters.q ?? '');
 	const qualityGrade = $derived(controller.filters.qualityGrade ?? 'research');
+	const viewMode = $derived(controller.viewMode);
 
 	$effect(() => {
 		if (!browser) return;
@@ -50,7 +52,13 @@
 		</p>
 	</header>
 
-	<FeedFilters {query} {qualityGrade} onApply={controller.applyFilters} />
+	<FeedFilters
+		{query}
+		{qualityGrade}
+		{viewMode}
+		onApply={controller.applyFilters}
+		onViewModeChange={controller.setViewMode}
+	/>
 
 	{#if feed.status === 'error' && feed.error}
 		<FeedErrorBanner
@@ -69,6 +77,7 @@
 
 	<VirtualGrid
 		items={feed.items}
+		{viewMode}
 		loadingCount={feed.status === 'loading' && feed.items.length === 0 ? 30 : 0}
 		onOpen={(photo) => controller.openPhoto(photo.id)}
 	/>

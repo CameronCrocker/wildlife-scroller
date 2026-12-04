@@ -170,6 +170,34 @@ describe('FeedPageController', () => {
 		expect(window.history.state).toEqual(pageState);
 	});
 
+	it('writes the selected view to the URL and restores it from browser history', async () => {
+		window.history.replaceState({}, '', '/?q=fox&photo=2');
+		const controller = new FeedPageController({
+			initial: createResponse([createPhoto(1)]),
+			filters: { q: 'fox', qualityGrade: 'research' },
+			fetchPage: vi.fn<PhotoPageFetcher>()
+		});
+		const detach = controller.attachUrlSync();
+
+		await controller.setViewMode('compact');
+		expect(controller.viewMode).toBe('compact');
+		expect(new URL(window.location.href).searchParams.get('view')).toBe('compact');
+
+		window.history.pushState({}, '', '/?q=fox&view=normal');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(controller.viewMode).toBe('normal');
+
+		window.history.pushState({}, '', '/?q=fox&view=compact');
+		window.dispatchEvent(new PopStateEvent('popstate'));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(controller.viewMode).toBe('compact');
+
+		await controller.setViewMode('normal');
+		expect(new URL(window.location.href).searchParams.has('view')).toBe(false);
+		detach();
+	});
+
 	it('shows a server-resolved photo that is outside the initial feed page', () => {
 		const linkedPhoto = createPhoto(2);
 		const controller = new FeedPageController({

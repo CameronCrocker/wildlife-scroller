@@ -1,12 +1,14 @@
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { FeedController, type FeedControllerOptions, type FeedFilters } from './feed.svelte';
+import type { FeedViewMode } from '#lib/types/feed';
 import type { PaginatedResponse, PhotoItem, QualityGrade } from '#lib/types/photos';
 import type { ApiError } from '#lib/types/api';
 
 export interface FeedPageControllerOptions {
 	initial: PaginatedResponse<PhotoItem>;
 	filters: FeedFilters;
+	initialViewMode?: FeedViewMode;
 	initialPhoto?: PhotoItem | null;
 	initialSelectedPhotoId?: number | null;
 	initialError?: ApiError | null;
@@ -18,6 +20,7 @@ const qualityGrades = new Set<QualityGrade>(['casual', 'needs_id', 'research']);
 /** Coordinates URL state, feed filters and the selected lightbox photo for one route instance. */
 export class FeedPageController {
 	readonly feed: FeedController;
+	viewMode = $state<FeedViewMode>('normal');
 	selectedPhotoId = $state<number | null>(null);
 	private readonly initialPhoto: PhotoItem | null;
 
@@ -27,6 +30,7 @@ export class FeedPageController {
 			filters: options.filters,
 			fetchPage: options.fetchPage
 		});
+		this.viewMode = options.initialViewMode ?? 'normal';
 		this.selectedPhotoId = options.initialSelectedPhotoId ?? null;
 		this.initialPhoto = options.initialPhoto ?? null;
 
@@ -61,6 +65,13 @@ export class FeedPageController {
 		await this.feed.setFilters(filters);
 	};
 
+	setViewMode = async (viewMode: FeedViewMode): Promise<void> => {
+		if (viewMode === this.viewMode) return;
+
+		this.viewMode = viewMode;
+		await this.writeViewModeToUrl(viewMode);
+	};
+
 	/** Reads URL state and applies browser back/forward changes to the feed. */
 	syncFromUrl = (): Promise<void> => {
 		if (typeof window === 'undefined') return Promise.resolve();
@@ -74,6 +85,7 @@ export class FeedPageController {
 				: 'research';
 		const photoParam = url.searchParams.get('photo');
 		const photoId = photoParam && /^\d+$/.test(photoParam) ? Number(photoParam) : null;
+		this.viewMode = url.searchParams.get('view') === 'compact' ? 'compact' : 'normal';
 		this.selectedPhotoId = photoId;
 
 		if (query === this.filters.q && qualityGrade === (this.filters.qualityGrade ?? 'research')) {
@@ -131,6 +143,15 @@ export class FeedPageController {
 		else url.searchParams.set('photo', String(photoId));
 		this.selectedPhotoId = photoId;
 		await this.navigateToUrl(url);
+	};
+
+	private writeViewModeToUrl = (viewMode: FeedViewMode): Promise<void> => {
+		if (typeof window === 'undefined') return Promise.resolve();
+
+		const url = new URL(window.location.href);
+		if (viewMode === 'compact') url.searchParams.set('view', 'compact');
+		else url.searchParams.delete('view');
+		return this.navigateToUrl(url);
 	};
 
 	private navigateToUrl = (url: URL): Promise<void> => {

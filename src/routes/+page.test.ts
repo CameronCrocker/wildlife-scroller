@@ -13,6 +13,7 @@ describe('home page', () => {
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' },
+					viewMode: 'normal',
 					initialError: null,
 					initialPhoto: null,
 					initialPhotoError: undefined,
@@ -37,6 +38,7 @@ describe('home page', () => {
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' },
+					viewMode: 'normal',
 					initialError: null,
 					initialPhoto: null,
 					initialPhotoError: 'The photo could not be loaded.',
@@ -60,6 +62,7 @@ describe('home page', () => {
 						pagination: { page: 1, perPage: 30, totalResults: 0, hasMore: false }
 					},
 					filters: { qualityGrade: 'research' },
+					viewMode: 'normal',
 					initialError: {
 						code: 'BAD_REQUEST',
 						message: 'The feed request is invalid.',

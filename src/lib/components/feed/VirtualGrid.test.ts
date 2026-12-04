@@ -1,10 +1,36 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import VirtualGrid from './VirtualGrid.svelte';
 import type { PhotoItem } from '#lib/types/photos';
 
-afterEach(() => vi.restoreAllMocks());
+const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
+function createMediaQueryList(matches: boolean, media: string): MediaQueryList {
+	return {
+		matches,
+		media,
+		onchange: null,
+		addListener: vi.fn(),
+		removeListener: vi.fn(),
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+		dispatchEvent: vi.fn()
+	};
+}
+
+beforeEach(() => {
+	Object.defineProperty(window, 'matchMedia', {
+		configurable: true,
+		value: vi.fn((query: string) => createMediaQueryList(false, query))
+	});
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+	else Reflect.deleteProperty(window, 'matchMedia');
+});
 
 function createPhoto(id: number): PhotoItem {
 	return {
@@ -41,7 +67,7 @@ function createPhoto(id: number): PhotoItem {
 describe('VirtualGrid', () => {
 	it('renders thirty skeleton placeholders while the initial page loads', () => {
 		const { container } = render(VirtualGrid, {
-			props: { items: [], loadingCount: 30 }
+			props: { items: [], viewMode: 'normal', loadingCount: 30 }
 		});
 
 		expect(screen.getByLabelText('Loading wildlife observations')).toHaveAttribute(
@@ -55,7 +81,7 @@ describe('VirtualGrid', () => {
 		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 		const items = Array.from({ length: 300 }, (_, index) => createPhoto(index));
 		items[21].source.dimensions = { width: 1, height: 2 };
-		const { container } = render(VirtualGrid, { props: { items } });
+		const { container } = render(VirtualGrid, { props: { items, viewMode: 'normal' } });
 		await tick();
 		const gridContainer = container.querySelector('.virtual-grid') as HTMLDivElement;
 		const grid = container.querySelector('.grid') as HTMLDivElement;
@@ -95,7 +121,10 @@ describe('VirtualGrid', () => {
 	it('recalculates row sizing when the responsive column count changes', async () => {
 		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 		const { container } = render(VirtualGrid, {
-			props: { items: Array.from({ length: 90 }, (_, index) => createPhoto(index)) }
+			props: {
+				items: Array.from({ length: 90 }, (_, index) => createPhoto(index)),
+				viewMode: 'normal'
+			}
 		});
 		await tick();
 
@@ -130,5 +159,76 @@ describe('VirtualGrid', () => {
 				(container.querySelector('.virtual-grid__content') as HTMLDivElement).style.height
 			)
 		).toBeCloseTo(42280);
+	});
+
+	it('virtualises compact items in its denser responsive rows', async () => {
+		const { container } = render(VirtualGrid, {
+			props: {
+				items: Array.from({ length: 21 }, (_, index) => createPhoto(index)),
+				viewMode: 'compact'
+			}
+		});
+		await tick();
+
+		const gridContainer = container.querySelector('.virtual-grid') as HTMLDivElement;
+		Object.defineProperty(gridContainer, 'clientWidth', { configurable: true, value: 1400 });
+		window.dispatchEvent(new Event('resize'));
+		await tick();
+		await tick();
+
+		expect(gridContainer).toHaveClass('compact-view');
+		expect(container.querySelector('.virtual-grid__row')).toHaveStyle({
+			'--columns': '7',
+			'--row-count': '2',
+			height: '300px'
+		});
+		expect(container.querySelectorAll('.photo-card--compact')).toHaveLength(21);
+		expect(screen.queryByRole('heading', { name: 'Observation 0' })).not.toBeInTheDocument();
+	});
+
+	it('reflows hovered tiles without overlap and clears expansion when opening a photo', async () => {
+		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+		vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
+			createMediaQueryList(true, query)
+		);
+		const items = Array.from({ length: 14 }, (_, index) => createPhoto(index));
+		const onOpen = vi.fn();
+		const { container } = render(VirtualGrid, {
+			props: { items, viewMode: 'compact', onOpen }
+		});
+		await tick();
+
+		const gridContainer = container.querySelector('.virtual-grid') as HTMLDivElement;
+		Object.defineProperty(gridContainer, 'clientWidth', { configurable: true, value: 1400 });
+		window.dispatchEvent(new Event('resize'));
+		await tick();
+
+		const button = screen.getByRole('button', { name: 'View Observation 13' });
+		const hoveredTile = button.closest('.virtual-grid__tile') as HTMLDivElement;
+		const unaffectedRow = screen
+			.getByRole('button', { name: 'View Observation 0' })
+			.closest('.virtual-grid__row');
+		fireEvent.mouseEnter(hoveredTile);
+		await tick();
+
+		expect(hoveredTile.style.gridColumn).toBe('6 / span 2');
+		expect(hoveredTile.style.gridRow).toBe('1 / span 2');
+		expect(
+			screen.getByRole('button', { name: 'View Observation 0' }).closest('.virtual-grid__row')
+		).toBe(unaffectedRow);
+
+		fireEvent.click(button);
+		await tick();
+		expect(onOpen).toHaveBeenCalledWith(items[13]);
+		expect(hoveredTile.style.gridColumn).toBe('');
+
+		const nextTile = screen
+			.getByRole('button', { name: 'View Observation 3' })
+			.closest('.virtual-grid__tile') as HTMLDivElement;
+		fireEvent.mouseEnter(nextTile);
+		await tick();
+
+		expect(nextTile.style.gridColumn).toBe('4 / span 2');
+		expect(hoveredTile.style.gridColumn).toBe('');
 	});
 });

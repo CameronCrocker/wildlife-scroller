@@ -5,6 +5,7 @@ import {
 	INaturalistRequestError
 } from '#lib/server/inaturalist';
 import type { FeedFilters } from '#lib/state/feed.svelte';
+import type { FeedViewMode } from '#lib/types/feed';
 import type { PhotoItem, QualityGrade } from '#lib/types/photos';
 import type { ApiError } from '#lib/types/api';
 
@@ -34,6 +35,7 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 			? (rawQualityGrade as QualityGrade)
 			: 'research';
 	const selectedPhotoId = parsePhotoId(url.searchParams.get('photo'));
+	const viewMode: FeedViewMode = url.searchParams.get('view') === 'compact' ? 'compact' : 'normal';
 	const filters: FeedFilters = { q, qualityGrade };
 	const abortController = new AbortController();
 	const timeout = setTimeout(() => abortController.abort(), 10_000);
@@ -82,5 +84,13 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 			: 'public, max-age=120, s-maxage=120, stale-while-revalidate=600'
 	});
 
-	return { initial, filters, initialError, initialPhoto, initialPhotoError, selectedPhotoId };
+	return {
+		initial,
+		filters,
+		viewMode,
+		initialError,
+		initialPhoto,
+		initialPhotoError,
+		selectedPhotoId
+	};
 };
