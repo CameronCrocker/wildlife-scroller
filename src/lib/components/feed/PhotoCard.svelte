@@ -56,9 +56,7 @@
 				onload={() => (loaded = true)}
 				onerror={() => (loaded = true)}
 			/>
-			{#if !compact}
-				<PhotoMetaOverlay {photo} />
-			{/if}
+			<PhotoMetaOverlay {photo} />
 		</AspectRatioBox>
 	</button>
 </article>
@@ -95,5 +93,21 @@
 		border-radius: 0;
 		box-shadow: none;
 		transform: none;
+	}
+
+	.photo-card--compact :global(.overlay) {
+		opacity: 0;
+		transition: opacity 160ms ease;
+	}
+
+	.photo-card--compact :global(.photo-card__button:hover .overlay),
+	.photo-card--compact :global(.photo-card__button:focus-visible .overlay) {
+		opacity: 1;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.photo-card--compact :global(.overlay) {
+			transition: none;
+		}
 	}
 </style>

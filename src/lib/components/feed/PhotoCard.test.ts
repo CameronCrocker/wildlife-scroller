@@ -51,6 +51,13 @@ describe('PhotoCard', () => {
 		expect(screen.getByText('Aves')).toBeInTheDocument();
 	});
 
+	it('keeps wildlife metadata available in compact view for hover and focus feedback', () => {
+		const { container } = render(PhotoCard, { props: { photo: createPhoto(), compact: true } });
+
+		expect(container.querySelector('.photo-card--compact .overlay')).toBeInTheDocument();
+		expect(screen.getByRole('heading', { name: 'Grey Heron' })).toBeInTheDocument();
+	});
+
 	it('reports eager loading for priority cards', () => {
 		render(PhotoCard, { props: { photo: createPhoto(), eager: true } });
 

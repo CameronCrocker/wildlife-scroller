@@ -1,36 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import VirtualGrid from './VirtualGrid.svelte';
 import type { PhotoItem } from '#lib/types/photos';
 
-const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-
-function createMediaQueryList(matches: boolean, media: string): MediaQueryList {
-	return {
-		matches,
-		media,
-		onchange: null,
-		addListener: vi.fn(),
-		removeListener: vi.fn(),
-		addEventListener: vi.fn(),
-		removeEventListener: vi.fn(),
-		dispatchEvent: vi.fn()
-	};
-}
-
-beforeEach(() => {
-	Object.defineProperty(window, 'matchMedia', {
-		configurable: true,
-		value: vi.fn((query: string) => createMediaQueryList(false, query))
-	});
-});
-
-afterEach(() => {
-	vi.restoreAllMocks();
-	if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
-	else Reflect.deleteProperty(window, 'matchMedia');
-});
+afterEach(() => vi.restoreAllMocks());
 
 function createPhoto(id: number): PhotoItem {
 	return {
@@ -161,7 +135,7 @@ describe('VirtualGrid', () => {
 		).toBeCloseTo(42280);
 	});
 
-	it('virtualises compact items in its denser responsive rows', async () => {
+	it('virtualises compact items in full responsive rows', async () => {
 		const { container } = render(VirtualGrid, {
 			props: {
 				items: Array.from({ length: 21 }, (_, index) => createPhoto(index)),
@@ -183,14 +157,11 @@ describe('VirtualGrid', () => {
 			height: '300px'
 		});
 		expect(container.querySelectorAll('.photo-card--compact')).toHaveLength(21);
-		expect(screen.queryByRole('heading', { name: 'Observation 0' })).not.toBeInTheDocument();
+		expect(screen.getByRole('heading', { name: 'Observation 0' })).toBeInTheDocument();
 	});
 
-	it('reflows hovered tiles without overlap and clears expansion when opening a photo', async () => {
+	it('keeps compact tile geometry stable as the pointer moves between photos', async () => {
 		vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-		vi.spyOn(window, 'matchMedia').mockImplementation((query: string) =>
-			createMediaQueryList(true, query)
-		);
 		const items = Array.from({ length: 14 }, (_, index) => createPhoto(index));
 		const onOpen = vi.fn();
 		const { container } = render(VirtualGrid, {
@@ -205,30 +176,27 @@ describe('VirtualGrid', () => {
 
 		const button = screen.getByRole('button', { name: 'View Observation 13' });
 		const hoveredTile = button.closest('.virtual-grid__tile') as HTMLDivElement;
-		const unaffectedRow = screen
+		const firstPhoto = screen
 			.getByRole('button', { name: 'View Observation 0' })
-			.closest('.virtual-grid__row');
+			.closest('.virtual-grid__tile') as HTMLDivElement;
+		const image = button.querySelector('img');
+		const row = hoveredTile.closest('.virtual-grid__row');
 		fireEvent.mouseEnter(hoveredTile);
 		await tick();
 
-		expect(hoveredTile.style.gridColumn).toBe('6 / span 2');
-		expect(hoveredTile.style.gridRow).toBe('1 / span 2');
-		expect(
-			screen.getByRole('button', { name: 'View Observation 0' }).closest('.virtual-grid__row')
-		).toBe(unaffectedRow);
+		expect(hoveredTile.style.gridColumn).toBe('');
+		expect(hoveredTile.style.gridRow).toBe('');
+
+		fireEvent.mouseLeave(hoveredTile);
+		fireEvent.mouseEnter(firstPhoto);
+		await tick();
+
+		expect(hoveredTile.closest('.virtual-grid__row')).toBe(row);
+		expect(firstPhoto.closest('.virtual-grid__row')).toBe(row);
+		expect(button.querySelector('img')).toBe(image);
+		expect(container.querySelectorAll('.photo-card--compact')).toHaveLength(14);
 
 		fireEvent.click(button);
-		await tick();
 		expect(onOpen).toHaveBeenCalledWith(items[13]);
-		expect(hoveredTile.style.gridColumn).toBe('');
-
-		const nextTile = screen
-			.getByRole('button', { name: 'View Observation 3' })
-			.closest('.virtual-grid__tile') as HTMLDivElement;
-		fireEvent.mouseEnter(nextTile);
-		await tick();
-
-		expect(nextTile.style.gridColumn).toBe('4 / span 2');
-		expect(hoveredTile.style.gridColumn).toBe('');
 	});
 });

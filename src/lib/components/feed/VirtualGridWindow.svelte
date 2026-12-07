@@ -14,17 +14,9 @@
 		layout: VirtualGridLayout & { gap: number; scrollMargin: number };
 		loadingCount?: number;
 		onOpen?: (photo: PhotoItem) => void;
-		onExpandedPhotoChange?: (photoId: number | null, sourcePhotoId?: number) => void;
 	}
 
-	let {
-		items,
-		viewMode,
-		layout,
-		loadingCount = 0,
-		onOpen,
-		onExpandedPhotoChange
-	}: Props = $props();
+	let { items, viewMode, layout, loadingCount = 0, onOpen }: Props = $props();
 
 	const virtualizerStore = createWindowVirtualizer<HTMLDivElement>({
 		count: 0,
@@ -85,7 +77,6 @@
 			{#if row}
 				<VirtualGridRow
 					items={row.items}
-					placements={row.placements}
 					columns={layout.columns}
 					rowCount={row.rowCount}
 					height={virtualRow.size}
@@ -93,7 +84,6 @@
 					compact={viewMode === 'compact'}
 					eager={virtualRow.index === 0}
 					{onOpen}
-					{onExpandedPhotoChange}
 				/>
 			{/if}
 		{/each}
