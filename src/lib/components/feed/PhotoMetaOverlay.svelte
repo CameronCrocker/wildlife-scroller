@@ -4,27 +4,36 @@
 
 	interface Props {
 		photo: PhotoItem;
+		compact?: boolean;
 	}
 
-	let { photo }: Props = $props();
+	let { photo, compact = false }: Props = $props();
 </script>
 
 <div class="overlay">
-	<div class="tags">
-		{#if photo.iconicTaxonName}
-			<TagPill label={photo.iconicTaxonName} tone="sage" />
+	{#if compact}
+		{#if photo.commonName || photo.speciesName}
+			<div class="copy">
+				<h2>{photo.commonName ?? photo.speciesName}</h2>
+			</div>
 		{/if}
-		{#if photo.locationName}
-			<TagPill label={photo.locationName} tone="blue" />
-		{/if}
-	</div>
+	{:else}
+		<div class="tags">
+			{#if photo.iconicTaxonName}
+				<TagPill label={photo.iconicTaxonName} tone="sage" />
+			{/if}
+			{#if photo.locationName}
+				<TagPill label={photo.locationName} tone="blue" />
+			{/if}
+		</div>
 
-	<div class="copy">
-		<h2>{photo.title}</h2>
-		{#if photo.speciesName && photo.speciesName !== photo.title}
-			<p><em>{photo.speciesName}</em></p>
-		{/if}
-	</div>
+		<div class="copy">
+			<h2>{photo.title}</h2>
+			{#if photo.speciesName && photo.speciesName !== photo.title}
+				<p><em>{photo.speciesName}</em></p>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>

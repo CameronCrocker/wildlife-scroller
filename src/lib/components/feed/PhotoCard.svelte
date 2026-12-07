@@ -56,7 +56,7 @@
 				onload={() => (loaded = true)}
 				onerror={() => (loaded = true)}
 			/>
-			<PhotoMetaOverlay {photo} />
+			<PhotoMetaOverlay {photo} {compact} />
 		</AspectRatioBox>
 	</button>
 </article>

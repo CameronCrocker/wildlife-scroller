@@ -46,6 +46,29 @@ describe('PhotoMetaOverlay', () => {
 		expect(screen.getByText('Calp, Alicante, Spain')).toBeInTheDocument();
 	});
 
+	it('shows only the common species name in compact view', () => {
+		render(PhotoMetaOverlay, {
+			props: {
+				photo: createPhoto({ title: 'Observation title', commonName: 'Penguin' }),
+				compact: true
+			}
+		});
+
+		expect(screen.getByRole('heading', { name: 'Penguin' })).toBeInTheDocument();
+		expect(screen.queryByText('Observation title')).not.toBeInTheDocument();
+		expect(screen.queryByText('Ardea cinerea')).not.toBeInTheDocument();
+		expect(screen.queryByText('Aves')).not.toBeInTheDocument();
+		expect(screen.queryByText('Calp, Alicante, Spain')).not.toBeInTheDocument();
+	});
+
+	it('falls back to the scientific species name when no common name is available', () => {
+		render(PhotoMetaOverlay, {
+			props: { photo: createPhoto({ commonName: null }), compact: true }
+		});
+
+		expect(screen.getByRole('heading', { name: 'Ardea cinerea' })).toBeInTheDocument();
+	});
+
 	it('omits species text when it duplicates the title', () => {
 		render(PhotoMetaOverlay, {
 			props: {
