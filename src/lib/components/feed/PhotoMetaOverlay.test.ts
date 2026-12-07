@@ -37,13 +37,17 @@ function createPhoto(overrides: Partial<PhotoItem> = {}): PhotoItem {
 }
 
 describe('PhotoMetaOverlay', () => {
-	it('renders the title, species name and available tags', () => {
-		render(PhotoMetaOverlay, { props: { photo: createPhoto() } });
+	it('renders identification and location in the paper caption with a taxon badge over the image', () => {
+		const { container } = render(PhotoMetaOverlay, { props: { photo: createPhoto() } });
 
 		expect(screen.getByRole('heading', { name: 'Grey Heron' })).toBeInTheDocument();
 		expect(screen.getByText('Ardea cinerea')).toBeInTheDocument();
 		expect(screen.getByText('Aves')).toBeInTheDocument();
 		expect(screen.getByText('Calp, Alicante, Spain')).toBeInTheDocument();
+		expect(container.querySelector('.caption')).toContainElement(
+			screen.getByText('Calp, Alicante, Spain')
+		);
+		expect(container.querySelector('.image-overlay')).toContainElement(screen.getByText('Aves'));
 	});
 
 	it('keeps compact copy limited to the primary name and optional hover taxon', () => {
@@ -59,6 +63,7 @@ describe('PhotoMetaOverlay', () => {
 		expect(screen.queryByText('Ardea cinerea')).not.toBeInTheDocument();
 		expect(screen.queryByText('Calp, Alicante, Spain')).not.toBeInTheDocument();
 		expect(container.querySelector('.compact-taxon')).toBeInTheDocument();
+		expect(container.querySelector('.caption')).not.toBeInTheDocument();
 	});
 
 	it('falls back to the scientific species name when no common name is available', () => {
@@ -104,6 +109,27 @@ describe('PhotoMetaOverlay', () => {
 
 		expect(screen.getByRole('heading', { name: 'Ardea cinerea' })).toBeInTheDocument();
 		expect(screen.queryByText('Ardea cinerea', { selector: 'em' })).not.toBeInTheDocument();
+	});
+
+	it('keeps complete long caption values available when their display is clamped', () => {
+		const primaryName = 'A very long common name for an extraordinary bird species';
+		const locationName = 'A very long observation location across a broad landscape';
+		render(PhotoMetaOverlay, {
+			props: {
+				photo: createPhoto({
+					title: primaryName,
+					commonName: primaryName,
+					speciesName: null,
+					locationName
+				})
+			}
+		});
+
+		expect(screen.getByRole('heading', { name: primaryName })).toHaveAttribute(
+			'title',
+			primaryName
+		);
+		expect(screen.getByText(locationName)).toHaveAttribute('title', locationName);
 	});
 
 	it('omits optional tags and species copy when unavailable', () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import PhotoCard from './PhotoCard.svelte';
 import type { PhotoItem } from '#lib/types/photos';
+import { PHOTO_CARD_CAPTION_HEIGHT } from './photoAspectRatio';
 
 function createPhoto(): PhotoItem {
 	return {
@@ -48,6 +49,7 @@ describe('PhotoCard', () => {
 			'lazy'
 		);
 		expect(screen.getByRole('heading', { name: 'Grey Heron' })).toBeInTheDocument();
+		expect(screen.getByText('Calp, Alicante, Spanje').closest('.caption')).toBeInTheDocument();
 		expect(screen.getByText('Aves')).toBeInTheDocument();
 	});
 
@@ -56,6 +58,23 @@ describe('PhotoCard', () => {
 
 		expect(container.querySelector('.photo-card--compact .overlay')).toBeInTheDocument();
 		expect(screen.getByRole('heading', { name: 'Grey Heron' })).toBeInTheDocument();
+		expect(container.querySelector('.caption')).not.toBeInTheDocument();
+	});
+
+	it('keeps the caption visible while hovering and keyboard-focusing the card', async () => {
+		const user = userEvent.setup();
+		const { container } = render(PhotoCard, { props: { photo: createPhoto() } });
+		const button = screen.getByRole('button');
+		const caption = container.querySelector('.caption') as HTMLElement;
+
+		await user.hover(button);
+		expect(caption).toBeInTheDocument();
+		await user.unhover(button);
+		await user.tab();
+
+		expect(button).toHaveFocus();
+		expect(button.className).toContain('focus-visible:outline-3');
+		expect(caption).toBeInTheDocument();
 	});
 
 	it('reports eager loading for priority cards', () => {
@@ -71,6 +90,9 @@ describe('PhotoCard', () => {
 
 		expect(document.querySelector('.aspect-ratio-box')).toHaveStyle({
 			aspectRatio: '4 / 3'
+		});
+		expect(document.querySelector('.photo-card__button')).toHaveStyle({
+			'--photo-caption-height': `${PHOTO_CARD_CAPTION_HEIGHT}px`
 		});
 		expect(document.querySelector('.card-skeleton .skeleton-card')).toHaveStyle({
 			aspectRatio: '4 / 3'

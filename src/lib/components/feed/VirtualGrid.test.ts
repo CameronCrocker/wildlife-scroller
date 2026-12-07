@@ -3,6 +3,7 @@ import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import VirtualGrid from './VirtualGrid.svelte';
 import type { PhotoItem } from '#lib/types/photos';
+import { PHOTO_CARD_CAPTION_HEIGHT } from './photoAspectRatio';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -49,6 +50,10 @@ describe('VirtualGrid', () => {
 			'true'
 		);
 		expect(container.querySelectorAll('.skeleton-card')).toHaveLength(30);
+		expect(container.querySelectorAll('.polaroid-skeleton')).toHaveLength(30);
+		expect(container.querySelector('.polaroid-skeleton__caption')).toHaveStyle({
+			height: `${PHOTO_CARD_CAPTION_HEIGHT}px`
+		});
 	});
 
 	it('virtualises uniform-height rows with total spacing', async () => {
@@ -83,13 +88,13 @@ describe('VirtualGrid', () => {
 		expect(container.querySelectorAll('.virtual-grid__row')).toHaveLength(9);
 		expect(container.querySelectorAll('.photo-card')).toHaveLength(27);
 		expect(container.querySelector('.virtual-grid__row')).toHaveStyle({
-			transform: 'translateY(2170px)'
+			transform: 'translateY(1656px)'
 		});
 		expect(
 			Number.parseFloat(
 				(container.querySelector('.virtual-grid__content') as HTMLDivElement).style.height
 			)
-		).toBeCloseTo(30980);
+		).toBeCloseTo(41380);
 	});
 
 	it('recalculates row sizing when the responsive column count changes', async () => {
@@ -117,7 +122,7 @@ describe('VirtualGrid', () => {
 			Number.parseFloat(
 				(container.querySelector('.virtual-grid__content') as HTMLDivElement).style.height
 			)
-		).toBeCloseTo(8530);
+		).toBeCloseTo(11650);
 
 		Object.defineProperty(gridContainer, 'clientWidth', { configurable: true, value: 600 });
 		window.dispatchEvent(new Event('resize'));
@@ -126,13 +131,13 @@ describe('VirtualGrid', () => {
 
 		const firstRow = container.querySelector('.virtual-grid__row') as HTMLDivElement;
 		expect(firstRow.style.getPropertyValue('--columns')).toBe('1');
-		expect(firstRow.style.height).toBe('450px');
+		expect(firstRow.style.height).toBe('554px');
 		expect(container.querySelectorAll('.virtual-grid__row').length).toBeLessThan(90);
 		expect(
 			Number.parseFloat(
 				(container.querySelector('.virtual-grid__content') as HTMLDivElement).style.height
 			)
-		).toBeCloseTo(42280);
+		).toBeCloseTo(51640);
 	});
 
 	it('virtualises compact items in full responsive rows', async () => {

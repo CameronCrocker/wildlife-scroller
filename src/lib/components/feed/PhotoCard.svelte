@@ -5,6 +5,7 @@
 	import type { PhotoItem } from '#lib/types/photos';
 	import {
 		getValidPhotoDimensions,
+		PHOTO_CARD_CAPTION_HEIGHT,
 		PHOTO_CARD_ASPECT_HEIGHT,
 		PHOTO_CARD_ASPECT_WIDTH
 	} from './photoAspectRatio';
@@ -30,7 +31,9 @@
 <article class="photo-card" class:photo-card--compact={compact}>
 	<button
 		type="button"
-		class="photo-card__button relative block w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-ink p-0 shadow-[0_18px_45px_rgb(10_21_13_/_0.12)] transition-[box-shadow] duration-160 hover:shadow-[0_22px_55px_rgb(10_21_13_/_0.18)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
+		class="photo-card__button relative block h-full w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-paper-surface p-0 shadow-[0_8px_24px_rgb(10_21_13_/_0.09)] transition-[box-shadow] duration-150 hover:shadow-[0_10px_28px_rgb(10_21_13_/_0.13)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
+		class:photo-card__button--compact={compact}
+		style:--photo-caption-height={`${PHOTO_CARD_CAPTION_HEIGHT}px`}
 		onclick={openPhoto}
 		aria-label={`View ${photo.alt}`}
 	>
@@ -56,17 +59,24 @@
 				onload={() => (loaded = true)}
 				onerror={() => (loaded = true)}
 			/>
-			<PhotoMetaOverlay {photo} {compact} />
 		</AspectRatioBox>
+		<PhotoMetaOverlay {photo} {compact} />
 	</button>
 </article>
 
 <style>
 	.photo-card {
 		min-width: 0;
-	}
-	.photo-card--compact {
 		container-type: inline-size;
+	}
+	.photo-card__button {
+		display: block;
+	}
+
+	.photo-card__button--compact {
+		background: var(--color-ink);
+		border-radius: 0;
+		box-shadow: none;
 	}
 
 	img {
@@ -92,21 +102,27 @@
 		height: 100%;
 	}
 
-	.photo-card:not(.photo-card--compact) :global(.photo-card__button:hover .overlay),
-	.photo-card:not(.photo-card--compact) :global(.photo-card__button:focus-visible .overlay) {
-		background:
-			linear-gradient(180deg, rgb(7 15 10 / 0.34), transparent 38%),
-			linear-gradient(180deg, transparent 34%, rgb(7 15 10 / 0.88) 100%);
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:hover .image-overlay),
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:focus-visible .image-overlay) {
+		background: linear-gradient(180deg, rgb(7 15 10 / 0.34), transparent 54%);
 	}
 
-	.photo-card:not(.photo-card--compact) :global(.overlay) {
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:hover .caption),
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:focus-visible .caption) {
+		background: color-mix(in srgb, var(--color-paper-surface) 86%, white);
+	}
+
+	.photo-card:not(.photo-card--compact) :global(.image-overlay) {
 		transition: background 150ms ease;
+	}
+
+	.photo-card:not(.photo-card--compact) :global(.caption) {
+		transition: background-color 150ms ease;
 	}
 
 	.photo-card--compact :global(.photo-card__button) {
 		border-radius: 0;
 		box-shadow: none;
-		transform: none;
 	}
 
 	.photo-card--compact :global(.overlay) {
@@ -124,7 +140,10 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.photo-card :global(.overlay) {
+		.photo-card:not(.photo-card--compact) :global(.image-overlay),
+		.photo-card:not(.photo-card--compact) :global(.caption),
+		.photo-card--compact :global(.overlay),
+		.photo-card img {
 			transition: none;
 		}
 	}

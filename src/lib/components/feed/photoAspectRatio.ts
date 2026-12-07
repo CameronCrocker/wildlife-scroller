@@ -2,6 +2,7 @@ import type { PhotoDimensions } from '#lib/types/photos';
 
 export const PHOTO_CARD_ASPECT_WIDTH = 4;
 export const PHOTO_CARD_ASPECT_HEIGHT = 3;
+export const PHOTO_CARD_CAPTION_HEIGHT = 104;
 
 export function getValidPhotoDimensions(dimensions: PhotoDimensions | null): PhotoDimensions {
 	if (

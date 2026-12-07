@@ -1,6 +1,10 @@
 import type { PhotoItem } from '#lib/types/photos';
 import type { FeedViewMode } from '#lib/types/feed';
-import { PHOTO_CARD_ASPECT_HEIGHT, PHOTO_CARD_ASPECT_WIDTH } from './photoAspectRatio';
+import {
+	PHOTO_CARD_ASPECT_HEIGHT,
+	PHOTO_CARD_ASPECT_WIDTH,
+	PHOTO_CARD_CAPTION_HEIGHT
+} from './photoAspectRatio';
 
 export interface VirtualGridRow {
 	items: PhotoItem[];
@@ -32,7 +36,8 @@ export function calculateGridLayout(
 					? 2
 					: 1;
 	const columnWidth = (width - gap * (columns - 1)) / columns;
-	const rowHeight = (columnWidth * PHOTO_CARD_ASPECT_HEIGHT) / PHOTO_CARD_ASPECT_WIDTH;
+	const imageHeight = (columnWidth * PHOTO_CARD_ASPECT_HEIGHT) / PHOTO_CARD_ASPECT_WIDTH;
+	const tileHeight = imageHeight + (viewMode === 'normal' ? PHOTO_CARD_CAPTION_HEIGHT : 0);
 	const groupCapacity = columns * (viewMode === 'compact' ? 2 : 1);
 	const rows: VirtualGridRow[] = [];
 
@@ -41,7 +46,7 @@ export function calculateGridLayout(
 		const rowCount = Math.ceil(rowItems.length / columns);
 		rows.push({
 			items: rowItems,
-			height: rowHeight * rowCount + gap * (rowCount - 1),
+			height: tileHeight * rowCount + gap * (rowCount - 1),
 			rowCount
 		});
 	}

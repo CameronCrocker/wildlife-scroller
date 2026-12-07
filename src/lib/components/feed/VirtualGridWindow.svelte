@@ -5,6 +5,7 @@
 	import SkeletonCard from '#lib/components/ui/SkeletonCard.svelte';
 	import type { FeedViewMode } from '#lib/types/feed';
 	import type { PhotoItem } from '#lib/types/photos';
+	import { PHOTO_CARD_CAPTION_HEIGHT } from './photoAspectRatio';
 	import VirtualGridRow from './VirtualGridRow.svelte';
 	import type { VirtualGridLayout } from './virtualGridLayout';
 
@@ -62,7 +63,18 @@
 		aria-busy="true"
 	>
 		{#each skeletonItems as skeleton (skeleton)}
-			<SkeletonCard width={4} height={3} />
+			{#if viewMode === 'normal'}
+				<div class="polaroid-skeleton" aria-hidden="true">
+					<SkeletonCard width={4} height={3} />
+					<div class="polaroid-skeleton__caption" style:height={`${PHOTO_CARD_CAPTION_HEIGHT}px`}>
+						<span class="polaroid-skeleton__title"></span>
+						<span class="polaroid-skeleton__meta"></span>
+						<span class="polaroid-skeleton__location"></span>
+					</div>
+				</div>
+			{:else}
+				<SkeletonCard width={4} height={3} />
+			{/if}
 		{/each}
 	</div>
 {:else}
@@ -99,5 +111,41 @@
 	}
 	.virtual-grid__content {
 		position: relative;
+	}
+	.polaroid-skeleton {
+		min-width: 0;
+		overflow: hidden;
+		border-radius: 1.25rem;
+		background: var(--color-paper-surface);
+		box-shadow: 0 8px 24px rgb(10 21 13 / 0.09);
+	}
+	.polaroid-skeleton :global(.skeleton-card) {
+		border-radius: 0;
+	}
+	.polaroid-skeleton :global(.skeleton-line) {
+		display: none;
+	}
+	.polaroid-skeleton__caption {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.45rem;
+		padding: 0.6rem 0.875rem;
+	}
+	.polaroid-skeleton__caption span {
+		display: block;
+		height: 0.55rem;
+		border-radius: 999px;
+		background: rgb(23 32 25 / 0.12);
+	}
+	.polaroid-skeleton__caption .polaroid-skeleton__title {
+		width: 54%;
+		height: 0.9rem;
+	}
+	.polaroid-skeleton__meta {
+		width: 38%;
+	}
+	.polaroid-skeleton__location {
+		width: 28%;
 	}
 </style>

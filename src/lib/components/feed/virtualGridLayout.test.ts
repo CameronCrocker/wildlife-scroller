@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PhotoItem } from '#lib/types/photos';
 import { calculateGridLayout } from './virtualGridLayout';
+import { PHOTO_CARD_CAPTION_HEIGHT } from './photoAspectRatio';
 
 function createPhoto(id: number, width: number, height: number): PhotoItem {
 	return {
@@ -35,7 +36,7 @@ function createPhoto(id: number, width: number, height: number): PhotoItem {
 }
 
 describe('calculateGridLayout', () => {
-	it('uses uniform four-by-three row heights despite different source dimensions', () => {
+	it('adds a fixed caption height to uniform four-by-three normal rows', () => {
 		const layout = calculateGridLayout(
 			[createPhoto(1, 2, 1), createPhoto(2, 1, 2), createPhoto(3, 4, 3)],
 			1200,
@@ -43,13 +44,13 @@ describe('calculateGridLayout', () => {
 		);
 
 		expect(layout.columns).toBe(3);
-		expect(layout.rows[0].height).toBeCloseTo((386.6666666667 * 3) / 4);
+		expect(layout.rows[0].height).toBeCloseTo((386.6666666667 * 3) / 4 + PHOTO_CARD_CAPTION_HEIGHT);
 	});
 
-	it('uses the four-by-three fallback when source dimensions are invalid', () => {
+	it('uses the four-by-three image fallback plus caption when dimensions are invalid', () => {
 		const layout = calculateGridLayout([createPhoto(1, 0, 100)], 600, 0);
 
-		expect(layout.rows[0].height).toBe(450);
+		expect(layout.rows[0].height).toBe(450 + PHOTO_CARD_CAPTION_HEIGHT);
 	});
 
 	it('fills compact two-row groups to capacity without reserving hover space', () => {
