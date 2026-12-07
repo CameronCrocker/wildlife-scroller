@@ -46,8 +46,8 @@ describe('PhotoMetaOverlay', () => {
 		expect(screen.getByText('Calp, Alicante, Spain')).toBeInTheDocument();
 	});
 
-	it('shows only the common species name in compact view', () => {
-		render(PhotoMetaOverlay, {
+	it('keeps compact copy limited to the primary name and optional hover taxon', () => {
+		const { container } = render(PhotoMetaOverlay, {
 			props: {
 				photo: createPhoto({ title: 'Observation title', commonName: 'Penguin' }),
 				compact: true
@@ -57,8 +57,8 @@ describe('PhotoMetaOverlay', () => {
 		expect(screen.getByRole('heading', { name: 'Penguin' })).toBeInTheDocument();
 		expect(screen.queryByText('Observation title')).not.toBeInTheDocument();
 		expect(screen.queryByText('Ardea cinerea')).not.toBeInTheDocument();
-		expect(screen.queryByText('Aves')).not.toBeInTheDocument();
 		expect(screen.queryByText('Calp, Alicante, Spain')).not.toBeInTheDocument();
+		expect(container.querySelector('.compact-taxon')).toBeInTheDocument();
 	});
 
 	it('falls back to the scientific species name when no common name is available', () => {
@@ -69,10 +69,36 @@ describe('PhotoMetaOverlay', () => {
 		expect(screen.getByRole('heading', { name: 'Ardea cinerea' })).toBeInTheDocument();
 	});
 
+	it('falls back through taxon and the generic title in compact view', async () => {
+		const { rerender } = render(PhotoMetaOverlay, {
+			props: {
+				photo: createPhoto({ commonName: null, speciesName: null, iconicTaxonName: 'Aves' }),
+				compact: true
+			}
+		});
+
+		expect(screen.getByRole('heading', { name: 'Aves' })).toBeInTheDocument();
+
+		await rerender({
+			photo: createPhoto({
+				title: 'Wildlife observation',
+				commonName: null,
+				speciesName: null,
+				iconicTaxonName: null
+			}),
+			compact: true
+		});
+		expect(screen.getByRole('heading', { name: 'Wildlife observation' })).toBeInTheDocument();
+	});
+
 	it('omits species text when it duplicates the title', () => {
 		render(PhotoMetaOverlay, {
 			props: {
-				photo: createPhoto({ title: 'Ardea cinerea', speciesName: 'Ardea cinerea' })
+				photo: createPhoto({
+					title: 'Ardea cinerea',
+					commonName: null,
+					speciesName: 'Ardea cinerea'
+				})
 			}
 		});
 

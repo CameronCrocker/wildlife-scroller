@@ -30,7 +30,7 @@
 <article class="photo-card" class:photo-card--compact={compact}>
 	<button
 		type="button"
-		class="photo-card__button relative block w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-ink p-0 shadow-[0_18px_45px_rgb(10_21_13_/_0.12)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_55px_rgb(10_21_13_/_0.18)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
+		class="photo-card__button relative block w-full cursor-pointer overflow-hidden rounded-[1.25rem] border-0 bg-ink p-0 shadow-[0_18px_45px_rgb(10_21_13_/_0.12)] transition-[box-shadow] duration-160 hover:shadow-[0_22px_55px_rgb(10_21_13_/_0.18)] focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-3 motion-reduce:transition-none"
 		onclick={openPhoto}
 		aria-label={`View ${photo.alt}`}
 	>
@@ -65,6 +65,9 @@
 	.photo-card {
 		min-width: 0;
 	}
+	.photo-card--compact {
+		container-type: inline-size;
+	}
 
 	img {
 		width: 100%;
@@ -89,6 +92,17 @@
 		height: 100%;
 	}
 
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:hover .overlay),
+	.photo-card:not(.photo-card--compact) :global(.photo-card__button:focus-visible .overlay) {
+		background:
+			linear-gradient(180deg, rgb(7 15 10 / 0.34), transparent 38%),
+			linear-gradient(180deg, transparent 34%, rgb(7 15 10 / 0.88) 100%);
+	}
+
+	.photo-card:not(.photo-card--compact) :global(.overlay) {
+		transition: background 150ms ease;
+	}
+
 	.photo-card--compact :global(.photo-card__button) {
 		border-radius: 0;
 		box-shadow: none;
@@ -96,17 +110,21 @@
 	}
 
 	.photo-card--compact :global(.overlay) {
-		opacity: 0;
-		transition: opacity 160ms ease;
+		transition: background 150ms ease;
 	}
 
 	.photo-card--compact :global(.photo-card__button:hover .overlay),
 	.photo-card--compact :global(.photo-card__button:focus-visible .overlay) {
+		background: linear-gradient(180deg, transparent 34%, rgb(7 15 10 / 0.88) 100%);
+	}
+
+	.photo-card--compact :global(.photo-card__button:hover .compact-taxon),
+	.photo-card--compact :global(.photo-card__button:focus-visible .compact-taxon) {
 		opacity: 1;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.photo-card--compact :global(.overlay) {
+		.photo-card :global(.overlay) {
 			transition: none;
 		}
 	}
