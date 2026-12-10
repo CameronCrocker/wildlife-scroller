@@ -375,7 +375,7 @@ export async function fetchINaturalistPhotos(
 	upstream.searchParams.set('order_by', 'created_at');
 	upstream.searchParams.set('order', 'desc');
 
-	if (query.q) upstream.searchParams.set('q', query.q);
+	if (query.q) upstream.searchParams.set('taxon_name', query.q);
 	if (query.taxonId) upstream.searchParams.set('taxon_id', String(query.taxonId));
 	if (query.placeId) upstream.searchParams.set('place_id', String(query.placeId));
 	if (query.qualityGrade) upstream.searchParams.set('quality_grade', query.qualityGrade);

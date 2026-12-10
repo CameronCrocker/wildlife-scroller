@@ -57,6 +57,22 @@ describe('fetchINaturalistPhotoById', () => {
 	describe('fetchINaturalistPhotos error mapping', () => {
 		const query = { page: 1, perPage: 30, qualityGrade: 'research' as const };
 
+		it('limits text searches to taxon names', async () => {
+			const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+				new Response(JSON.stringify({ total_results: 0, page: 1, per_page: 30, results: [] }), {
+					headers: { 'Content-Type': 'application/json' }
+				})
+			);
+
+			await fetchINaturalistPhotos({ ...query, q: 'red fox' });
+
+			const requestUrl = fetchMock.mock.calls[0][0];
+			expect(requestUrl).toBeInstanceOf(URL);
+			if (!(requestUrl instanceof URL)) throw new Error('Expected an iNaturalist URL request.');
+			expect(requestUrl.searchParams.get('taxon_name')).toBe('red fox');
+			expect(requestUrl.searchParams.has('q')).toBe(false);
+		});
+
 		it('preserves valid pagination metadata and normalises feed observations', async () => {
 			vi.spyOn(globalThis, 'fetch').mockResolvedValue(
 				new Response(
