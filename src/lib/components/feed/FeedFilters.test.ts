@@ -12,12 +12,12 @@ describe('FeedFilters', () => {
 			props: { query: '', qualityGrade: 'research', viewMode: 'normal', onApply, onViewModeChange }
 		});
 
-		await user.type(screen.getByRole('searchbox', { name: 'Search wildlife' }), 'fox');
+		await user.type(screen.getByRole('searchbox', { name: 'Search by species' }), 'fox');
 		await user.selectOptions(
-			screen.getByRole('combobox', { name: 'Observation grade' }),
+			screen.getByRole('combobox', { name: 'Quality grade' }),
 			'needs_id'
 		);
-		await user.click(screen.getByRole('button', { name: 'Apply filters' }));
+		await user.click(screen.getByRole('button', { name: 'Apply' }));
 
 		expect(onApply).toHaveBeenCalledWith('fox', 'needs_id');
 	});

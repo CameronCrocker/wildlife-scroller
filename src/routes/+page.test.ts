@@ -25,7 +25,7 @@ describe('home page', () => {
 
 		expect(screen.getByRole('heading', { name: 'Wildlife Scroller' })).toBeInTheDocument();
 		expect(screen.getByRole('search')).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: 'Apply filters' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument();
 	});
 
 	it('shows initial photo errors in an accessible alert', () => {

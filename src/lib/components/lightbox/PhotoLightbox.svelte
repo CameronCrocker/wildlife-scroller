@@ -241,7 +241,7 @@
 						<span>
 							{retryingPhotoId === photo.id
 								? 'Retrying photo…'
-								: 'This photo could not be loaded. Click to retry'}
+								: "This photo couldn't load."}
 						</span>
 					</button>
 				</div>

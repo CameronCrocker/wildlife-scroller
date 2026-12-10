@@ -88,7 +88,7 @@ export const GET: RequestHandler = async ({ url }) => {
 		return apiError(
 			{
 				code: 'UPSTREAM_ERROR',
-				message: 'Unable to retrieve wildlife observations. Please try again.',
+				message: "We couldn't load the wildlife feed. Try again.",
 				retryable: true
 			},
 			502

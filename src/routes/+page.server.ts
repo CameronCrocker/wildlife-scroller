@@ -15,7 +15,7 @@ function toLoadError(error: unknown): ApiError {
 	if (error instanceof INaturalistRequestError) return error.apiError;
 	return {
 		code: 'UPSTREAM_ERROR',
-		message: 'Unable to load wildlife observations. Please try again.',
+		message: "We couldn't load the wildlife feed. Try again.",
 		retryable: true
 	};
 }
@@ -65,14 +65,14 @@ export const load: PageServerLoad = async ({ url, setHeaders }) => {
 		try {
 			initialPhoto = await fetchINaturalistPhotoById(selectedPhotoId, photoAbortController.signal);
 			if (!initialPhoto) {
-				initialPhotoError = 'The linked observation could not be found or has no licensed photo.';
+				initialPhotoError = "That observation couldn't be found or doesn't have a licensed photo.";
 			}
 		} catch (error) {
 			console.error('Linked wildlife observation request failed', error);
 			initialPhotoError =
 				error instanceof Error && error.name === 'AbortError'
-					? 'The linked observation request timed out.'
-					: 'Unable to load the linked wildlife observation.';
+					? 'That observation took too long to load.'
+					: "We couldn't open that observation.";
 		} finally {
 			clearTimeout(photoTimeout);
 		}

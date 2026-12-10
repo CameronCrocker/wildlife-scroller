@@ -207,11 +207,11 @@ async function fetchObservations(url: URL, signal?: AbortSignal): Promise<INatur
 		});
 	} catch (error) {
 		if (signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
-			throw requestError('UPSTREAM_TIMEOUT', 'The iNaturalist request timed out.', true, 504);
+			throw requestError('UPSTREAM_TIMEOUT', 'iNaturalist took too long to respond.', true, 504);
 		}
 		throw requestError(
 			'NETWORK_ERROR',
-			'Could not connect to iNaturalist. Please try again.',
+			"We couldn't reach iNaturalist. Try again.",
 			true,
 			502
 		);
@@ -219,12 +219,12 @@ async function fetchObservations(url: URL, signal?: AbortSignal): Promise<INatur
 
 	if (!response.ok) {
 		if (response.status === 408 || response.status === 504) {
-			throw requestError('UPSTREAM_TIMEOUT', 'The iNaturalist request timed out.', true, 504);
+			throw requestError('UPSTREAM_TIMEOUT', 'iNaturalist took too long to respond.', true, 504);
 		}
 		if (response.status === 429) {
 			throw requestError(
 				'UPSTREAM_RATE_LIMITED',
-				'iNaturalist is receiving too many requests. Please try again shortly.',
+				'iNaturalist is busy right now. Try again shortly.',
 				true,
 				429
 			);
@@ -232,14 +232,14 @@ async function fetchObservations(url: URL, signal?: AbortSignal): Promise<INatur
 		if (response.status >= 500) {
 			throw requestError(
 				'UPSTREAM_UNAVAILABLE',
-				'iNaturalist is temporarily unavailable. Please try again.',
+				'iNaturalist is temporarily unavailable. Try again.',
 				true,
 				503
 			);
 		}
 		throw requestError(
 			'UPSTREAM_ERROR',
-			'iNaturalist could not fulfil the photo request.',
+			"iNaturalist couldn't complete the photo request.",
 			false,
 			502
 		);
@@ -251,7 +251,7 @@ async function fetchObservations(url: URL, signal?: AbortSignal): Promise<INatur
 	} catch {
 		throw requestError(
 			'UPSTREAM_INVALID_RESPONSE',
-			'iNaturalist returned an unreadable response. Please try again.',
+			"We couldn't read iNaturalist's response. Try again.",
 			true,
 			502
 		);
@@ -260,7 +260,7 @@ async function fetchObservations(url: URL, signal?: AbortSignal): Promise<INatur
 	if (!isValidResponse(payload)) {
 		throw requestError(
 			'UPSTREAM_INVALID_RESPONSE',
-			'iNaturalist returned an invalid response. Please try again.',
+			"We couldn't read iNaturalist's response. Try again.",
 			true,
 			502
 		);

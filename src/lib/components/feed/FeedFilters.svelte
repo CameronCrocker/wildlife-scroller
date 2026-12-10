@@ -38,7 +38,7 @@
 	role="search"
 >
 	<label class="grid gap-1.5">
-		<span class="text-xs font-extrabold text-ink">Search wildlife</span>
+		<span class="text-xs font-extrabold text-ink">Search by species</span>
 		<input
 			class="min-h-11 w-full rounded-xl border border-border bg-paper-surface px-3 py-2.5 text-ink shadow-sm transition-colors placeholder:text-muted/80 focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
 			type="search"
@@ -47,7 +47,7 @@
 		/>
 	</label>
 	<label class="grid gap-1.5">
-		<span class="text-xs font-extrabold text-ink">Observation grade</span>
+		<span class="text-xs font-extrabold text-ink">Quality grade</span>
 		<select
 			class="min-h-11 w-full rounded-xl border border-border bg-paper-surface px-3 py-2.5 text-ink shadow-sm transition-colors focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
 			bind:value={draftQuality}
@@ -62,7 +62,7 @@
 			class="min-h-11 cursor-pointer rounded-xl border-0 bg-forest px-4 py-2.5 font-extrabold text-white transition-colors hover:bg-forest/90 focus-visible:outline-3 focus-visible:outline-ochre focus-visible:outline-offset-2"
 			type="submit"
 		>
-			Apply filters
+			Apply
 		</button>
 		<div
 			class="flex rounded-xl border border-border bg-paper-surface p-0.5"

@@ -48,7 +48,7 @@
 			Wildlife Scroller
 		</h1>
 		<p class="mt-5 max-w-[34rem] text-[clamp(1rem,2vw,1.2rem)] leading-relaxed text-muted">
-			Small moments from the wild, collected in an endless visual journal.
+			Wildlife sightings, moments at a time.
 		</p>
 	</header>
 

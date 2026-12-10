@@ -274,7 +274,7 @@ describe('PhotoLightbox', () => {
 
 		expect(
 			await screen.findByRole('button', {
-				name: 'This photo could not be loaded. Click to retry'
+				name: "This photo couldn't load."
 			})
 		).toBeInTheDocument();
 		expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeInTheDocument();
@@ -295,7 +295,7 @@ describe('PhotoLightbox', () => {
 		await fireEvent.error(originalImage);
 
 		const retryButton = screen.getByRole('button', {
-			name: 'This photo could not be loaded. Click to retry'
+			name: "This photo couldn't load."
 		});
 		expect(retryButton.closest('[role="alert"]')).toBeInTheDocument();
 		expect(retryButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -318,7 +318,7 @@ describe('PhotoLightbox', () => {
 			expect(retriedImage).toHaveClass('loaded');
 			expect(screen.queryByRole('button', { name: 'Retrying photo…' })).not.toBeInTheDocument();
 			expect(
-				screen.queryByRole('button', { name: 'This photo could not be loaded. Click to retry' })
+				screen.queryByRole('button', { name: "This photo couldn't load." })
 			).not.toBeInTheDocument();
 		});
 	});

@@ -8,8 +8,8 @@
 
 <p class="stale-status" role="status">
 	{refreshing
-		? 'Showing previously loaded observations while refreshing.'
-		: 'Showing previously loaded observations.'}
+		? 'Showing the last loaded photos while we refresh.'
+		: 'Showing the last loaded photos.'}
 </p>
 
 <style>

@@ -32,14 +32,14 @@ function toApiError(error: unknown): ApiError {
 	) {
 		return {
 			code: 'UPSTREAM_TIMEOUT',
-			message: 'The photo request timed out. Please try again.',
+			message: 'The photo took too long to load. Try again.',
 			retryable: true
 		};
 	}
 	if (error instanceof TypeError) {
 		return {
 			code: 'NETWORK_ERROR',
-			message: 'Could not connect to the photo service. Please try again.',
+			message: "We couldn't reach iNaturalist. Try again.",
 			retryable: true
 		};
 	}
@@ -48,7 +48,7 @@ function toApiError(error: unknown): ApiError {
 		message:
 			error instanceof Error
 				? error.message
-				: 'Unable to retrieve wildlife observations. Please try again.',
+				: "We couldn't load the wildlife feed. Try again.",
 		retryable: true
 	};
 }
@@ -115,7 +115,7 @@ async function fetchPhotoPage(
 		} catch {
 			throw new PhotoRequestError({
 				code: 'UPSTREAM_ERROR',
-				message: `Photo request failed with status ${response.status}. Please try again.`,
+				message: "We couldn't load the wildlife feed. Try again.",
 				retryable: response.status >= 500
 			});
 		}
@@ -124,7 +124,7 @@ async function fetchPhotoPage(
 
 		throw new PhotoRequestError({
 			code: 'UPSTREAM_ERROR',
-			message: `Photo request failed with status ${response.status}. Please try again.`,
+			message: "We couldn't load the wildlife feed. Try again.",
 			retryable: response.status >= 500
 		});
 	}

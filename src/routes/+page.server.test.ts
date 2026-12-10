@@ -126,7 +126,7 @@ describe('home page load', () => {
 
 		expect(data.initial.items.map((photo: PhotoItem) => photo.id)).toEqual([1]);
 		expect(data.initialPhoto).toBeNull();
-		expect(data.initialPhotoError).toBe('Unable to load the linked wildlife observation.');
+		expect(data.initialPhotoError).toBe("We couldn't open that observation.");
 	});
 
 	it('preserves typed retryable upstream errors in route data', async () => {
@@ -134,7 +134,7 @@ describe('home page load', () => {
 			new INaturalistRequestError(
 				{
 					code: 'UPSTREAM_RATE_LIMITED',
-					message: 'iNaturalist is receiving too many requests.',
+					message: 'iNaturalist is busy right now. Try again shortly.',
 					retryable: true
 				},
 				429
@@ -148,7 +148,7 @@ describe('home page load', () => {
 
 		expect(data.initialError).toEqual({
 			code: 'UPSTREAM_RATE_LIMITED',
-			message: 'iNaturalist is receiving too many requests.',
+			message: 'iNaturalist is busy right now. Try again shortly.',
 			retryable: true
 		});
 		expect(setHeaders).toHaveBeenCalledWith({ 'Cache-Control': 'no-store' });

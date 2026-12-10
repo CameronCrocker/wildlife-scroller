@@ -74,7 +74,7 @@ describe('FeedPageController', () => {
 			filters: { qualityGrade: 'research' },
 			initialError: {
 				code: 'UPSTREAM_RATE_LIMITED',
-				message: 'iNaturalist is receiving too many requests.',
+				message: 'iNaturalist is busy right now. Try again shortly.',
 				retryable: true
 			},
 			fetchPage

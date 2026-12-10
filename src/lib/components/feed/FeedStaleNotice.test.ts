@@ -7,14 +7,14 @@ describe('FeedStaleNotice', () => {
 		render(FeedStaleNotice, { props: { refreshing: true } });
 
 		expect(screen.getByRole('status')).toHaveTextContent(
-			'Showing previously loaded observations while refreshing.'
+			'Showing the last loaded photos while we refresh.'
 		);
 	});
 
 	it('states that saved observations remain visible without duplicating refresh errors', () => {
 		render(FeedStaleNotice, { props: { refreshing: false } });
 
-		expect(screen.getByRole('status')).toHaveTextContent('Showing previously loaded observations.');
+		expect(screen.getByRole('status')).toHaveTextContent('Showing the last loaded photos.');
 		expect(screen.getByRole('status')).not.toHaveTextContent('failed');
 	});
 });
